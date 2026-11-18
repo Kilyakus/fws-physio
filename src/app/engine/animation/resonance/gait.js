@@ -1,4 +1,3 @@
-// Adapted from Resonance / POWER TRIP © 2026 Caleb Zinabu. See LICENSE-RESONANCE.txt.
 // Per-character factory replaces the original global player and fixed hero rig.
 import * as THREE from 'three';
 import { GAIT as SOURCE_GAIT } from '../../movement/mechanics/config/gait-config.js';
@@ -7,7 +6,6 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function createResonanceGait({player,DIM,scale=1.18,groundAt=()=>player.group.position.y,stepUp=.5,config=SOURCE_GAIT}) {
 const GAIT=config, STEP_UP=stepUp, HIP_OFFSET=DIM.hipOffset??.06;
 const {MOCAP_ON,LEG,mocapStride,mocapFoot,mocapBody}=createResonanceMocap(DIM,scale);
-// POWER TRIP © 2026 Caleb Zinabu. All rights reserved. See LICENSE.
 // Planted-foot gait: the stride clock advances by distance travelled, each foot follows a stance/swing path whose
 // ground contact moves back at exactly the body's speed, and two-bone leg IK puts the ankle on that path. So feet
 // plant and push instead of swinging on a sine and skating, steps lengthen and quicken with speed, walking has

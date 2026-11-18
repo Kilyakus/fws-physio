@@ -99,7 +99,7 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
     await page.locator('[data-show-licenses]').click();
     assert.equal(await page.locator('dialog').isVisible(),true);
     const notices=await page.locator('dialog pre').textContent();
-    assert(notices.includes('POWER TRIP')&&notices.includes('noncommercial')&&notices.includes('Cannon ES'));
+    assert(notices.includes('noncommercial')&&notices.includes('Cannon ES'));
     await page.locator('dialog button').click();
     assert.equal(await page.locator('dialog').isVisible(),false);
     await page.locator('[data-show-licenses]').click();

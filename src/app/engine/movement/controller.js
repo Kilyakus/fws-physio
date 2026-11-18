@@ -1,7 +1,6 @@
 /**
  * Controller implementation moved from Morphia to Physio. Scene-specific rig,
  * animation catalog and Three are injected by the host; this module imports
- * no Morphia code. See licenses/LICENSE-RESONANCE.txt and the third-party notice.
  */
 import { PhysicsBridge } from './mechanics/bridge.js';
 

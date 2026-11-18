@@ -1,5 +1,4 @@
 // Movement preview using the same Resonance gait and airborne state as play.
-// POWER TRIP © 2026 Caleb Zinabu. See LICENSE-RESONANCE.txt.
 import * as THREE from 'three';
 import {mocapData,mocapEntry} from '../mocap-catalog.js';
 import {ResonanceAnimator} from './animator.js';

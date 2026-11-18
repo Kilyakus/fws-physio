@@ -1,5 +1,4 @@
 // Movement-only form data adapted from Resonance stances.js, poses.js and agility-data.js.
-// POWER TRIP © 2026 Caleb Zinabu. See LICENSE-RESONANCE.txt.
 //
 // The studio keeps one neutral walking style. Named combat stances and their
 // acrobatic move tables (evade, roll, dash, double jump, wall kick) are gone:

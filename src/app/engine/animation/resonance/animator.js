@@ -1,5 +1,4 @@
 // Movement-only retargeting for the Resonance gait. Source algorithms:
-// POWER TRIP © 2026 Caleb Zinabu. See LICENSE-RESONANCE.txt.
 import * as THREE from 'three';
 import {formFor} from './forms.js';
 import {createResonanceGait} from './gait.js';

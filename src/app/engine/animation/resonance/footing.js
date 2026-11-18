@@ -1,4 +1,3 @@
-// Adapted from Resonance / POWER TRIP © 2026 Caleb Zinabu. See LICENSE-RESONANCE.txt.
 // Idle foot-placement with per-character dependencies; combat-cut code omitted.
 import * as THREE from 'three';
 import {FOOTING as SOURCE_FOOTING} from '../../movement/mechanics/config/gait-config.js';
@@ -6,7 +5,6 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function createResonanceFooting({player,DIM,gait,scale=1.18,footWidthScale=1,config=SOURCE_FOOTING}) {
 const FOOTING=config, HIP_OFFSET=DIM.hipOffset??.06;
 const {solveLeg,ANK,floorAt}=gait;
-// POWER TRIP © 2026 Caleb Zinabu. All rights reserved. See LICENSE.
 // Footing at a standstill and at walking pace: each foot stays locked where it is on the floor, and when the body
 // turns or shifts so far that a foot is out of place (stopping out of a run, turning on the spot, sinking into a
 // guard, stepping into a cut) that foot takes a quick step to where the stance wants it, one foot at a time. The

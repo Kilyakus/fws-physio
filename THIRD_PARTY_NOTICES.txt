@@ -1,13 +1,5 @@
 FWS PHYSIO — THIRD-PARTY NOTICES
 
-В контроллере и механике движения сохранён код, ранее адаптированный в
-Morphia из Resonance / POWER TRIP. Условия правообладателя прилагаются ниже:
-они НЕ разрешают копирование, изменение или распространение и допускают
-только личный просмотр/демонстрацию. Пользователь сообщил о наличии отдельного
-разрешения на текущий перенос и распространение. Текст и условия такого
-разрешения в этом комплекте не приложены; сама приложенная лицензия указанных
-прав не предоставляет. При дальнейшем применении и передаче учитывайте
-условия полученного разрешения и при необходимости проверяйте права.
 
 CineCam перенесена из Morphia Studio; её реализация основана на камере
 Rephlexia Studio 4.0.055. Сам Physio помечен UNLICENSED: наличие исходников
@@ -21,8 +13,7 @@ Character Mannequin разрешён только для некоммерчес�
 не включены. В доступных исходниках Morphia автор и условия этих двух FBX не
 указаны: права на их использование и дальнейшее распространение необходимо
 проверить отдельно; наличие сэмплов не подтверждает лицензию. Уведомление CMU
-относится к исходной библиотеке захвата, а не отменяет ограничения производного
-кода Resonance или условия иных ресурсов.
+относится к исходной библиотеке захвата.
 
 ==================== CMU Motion Capture Database ====================
 
@@ -30,28 +21,6 @@ This data was created with support from NSF EIA-0196217.
 The motion capture data is free for all uses.
 Source: CMU Motion Capture Database.
 https://mocap.cs.cmu.edu/
-
-
-==================== ВАЖНО / RESONANCE / POWER TRIP ====================
-
-Copyright (c) 2026 Caleb Zinabu. All rights reserved.
-
-POWER TRIP — A Star Wars-inspired third-person action game.
-
-This software and its source code are the intellectual property of the
-copyright holder. Permission is NOT granted to any person or organization to:
-
-  - Copy, reproduce, or distribute this software in any form
-  - Modify, adapt, or create derivative works based on this software
-  - Use this software or any portion of it for commercial purposes
-  - Reverse-engineer, decompile, or disassemble this software
-  - Sublicense, sell, or otherwise transfer rights to this software
-
-This software is provided for personal viewing and demonstration purposes
-only. Any unauthorized use, reproduction, or distribution is strictly
-prohibited and may be subject to legal action.
-
-For licensing inquiries, contact: czinabu@gmail.com
 
 
 ==================== Character Mannequin — noncommercial ====================

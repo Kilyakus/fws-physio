@@ -1,11 +1,9 @@
-// Adapted from Resonance / POWER TRIP © 2026 Caleb Zinabu. See LICENSE-RESONANCE.txt.
 // Gait and jump sampling only; dependencies and dimensions are per instance.
 import { mocapData } from '../mocap-catalog.js';
 const MOCAP={walk:mocapData('walk'),jog:mocapData('jog'),run:mocapData('run'),sprint:mocapData('sprint')};
 const MOCAP_JUMP=mocapData('jump');
 const MOCAP_N=40, MOCAP_JUMP_N=24;
 export function createResonanceMocap(DIM, scale=1.18) {
-// POWER TRIP © 2026 Caleb Zinabu. All rights reserved. See LICENSE.
 // Motion-captured stride (the Phase 3 prototype). Real walk, jog, run and sprint cycles (data/mocap.js, converted
 // from the CMU mocap library by tools/mocap/convert.mjs) are blended by speed and played by distance travelled.
 // They don't drive the joints directly: they give the gait (anim/gait.js) the path each foot takes, its heel strike

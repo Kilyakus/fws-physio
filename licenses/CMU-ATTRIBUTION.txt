@@ -1,0 +1,4 @@
+This data was created with support from NSF EIA-0196217.
+The motion capture data is free for all uses.
+Source: CMU Motion Capture Database.
+https://mocap.cs.cmu.edu/

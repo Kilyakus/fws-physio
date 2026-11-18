@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {PhysioWorld, CANNON, GROUPS, applyEnvironmentEffects} from '../src/index.js';
+import {PhysioWorld, CANNON, GROUPS, applyEnvironmentEffects} from '../src/app/engine/physics/index.js';
 const advance = (p, seconds, dt = 1/120) => { for (let i = 0; i < Math.round(seconds / dt); i++) p.step(dt); };
 
 test('gravity, ground, prop-to-prop contacts, and disposal are real', () => {

@@ -1,0 +1,230 @@
+import { CineCam, applyCineCamBodyHeight, resolveCineCamConfig } from 'fws-physio/cinecam';
+
+/** Physio contributes the application mode; free view/orbit remain framework built-ins. */
+export const CHARACTER_MODE=Object.freeze({id:'character',label:'Управление',
+  description:'Управление персонажем и игровая камера.',tools:['orbit'],defaultTool:'orbit'});
+
+const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
+const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+
+/**
+ * Studio-specific adapter around Physio's CineCam. The library owns the rig
+ * and mouse input; this host owns the mannequin anchors, collision query,
+ * editor view, preview UI, lifecycle and touch input. No second frame loop.
+ */
+export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,session,availability,startButton}) {
+  const {THREE,camera,canvas}=viewport,doc=canvas.ownerDocument,win=doc.defaultView;
+  const abort=new AbortController(),{signal}=abort;
+  const exit=node.querySelector('[data-preview-exit]'),hint=node.querySelector('[data-preview-hint]');
+  const reticle=node.querySelector('[data-preview-reticle]'),touch=node.querySelector('[data-preview-touch]');
+  const touchButtons=[...touch.querySelectorAll('button')],raycaster=new THREE.Raycaster();
+  let mode=modes.value.mode,previewing=false,disposed=false,cinecam=null,lastPose=null,editorView=null;
+  let previousMode='view',wasPaused=false,sprint=0,touchPointer=null;
+  const scene=()=>viewport.disposed?null:viewport.getPlugin('physio-scene');
+  const available=()=>!disposed&&availability.has('viewport3d')&&availability.has('physics')&&availability.has('control')&&!!scene();
+  const controlling=()=>previewing&&mode==='character'&&!!cinecam&&!disposed;
+  const locked=()=>doc.pointerLockElement===canvas;
+  function clearInput(){scene()?.clearInput();session.clearKeys();}
+  function stopTouch(){
+    if(touchPointer){try{if(canvas.hasPointerCapture?.(touchPointer.id))canvas.releasePointerCapture(touchPointer.id);}catch{}}
+    touchPointer=null;
+  }
+  function syncUI(state=session.snapshot()){
+    startButton.disabled=!available();
+    startButton.title=startButton.disabled?'Для запуска необходимы 3D-сцена, физика и управление':'Запустить игровой просмотр';
+    exit.hidden=!previewing;hint.hidden=!previewing;touch.hidden=!controlling();
+    node.dataset.previewMode=previewing?mode:'editor';
+    if(!previewing){reticle.hidden=true;return;}
+    const active=controlling(),capture=locked();
+    setText(exit.querySelector('span'),capture?'Освободить курсор':'Вернуться в редактор');
+    exit.setAttribute('aria-label',capture?'Освободить курсор: Escape':'Вернуться в редактор: Escape');
+    if(!active){
+      setText(hint,'Просмотр сцены · выберите «Управление», чтобы вернуться к персонажу · Esc — редактор');
+      reticle.hidden=true;
+    }else if(!state.running){
+      setText(hint,'Симуляция на паузе · движение остановлено · Esc — курсор / редактор');
+    }else{
+      const coarse=win.matchMedia?.('(pointer: coarse)')?.matches;
+      setText(hint,coarse
+        ?'Кнопки — движение · проведите по экрану для обзора · «Вид» — камера'
+        :capture
+          ?'WASD — движение · Shift — бег · Пробел — прыжок · C / X — поза · V — камера · Esc — курсор'
+          :'WASD — движение · мышь — камера · колесо — масштаб · Shift + ЛКМ — предмет · V — вид · Esc — редактор');
+    }
+    for(const button of touchButtons)button.disabled=!state.running;
+    for(const [action,value] of [['crouch',state.actor.crouching],['prone',state.actor.prone]])
+      touch.querySelector(`[data-preview-action="${action}"]`)?.setAttribute('aria-pressed',String(value));
+    const cameraButton=touch.querySelector('[data-preview-action="camera"]');
+    cameraButton?.setAttribute('aria-pressed',String(!!cinecam?.state.firstPerson));
+  }
+  function captureEditorView(){
+    return {position:camera.position.clone(),quaternion:camera.quaternion.clone(),target:orbit.target.clone(),
+      fov:camera.fov,near:camera.near,zoom:camera.zoom};
+  }
+  function restoreEditorView(){
+    if(!editorView)return;
+    orbit.target.copy(editorView.target);camera.position.copy(editorView.position);camera.quaternion.copy(editorView.quaternion);
+    camera.fov=editorView.fov;camera.near=editorView.near;camera.zoom=editorView.zoom;camera.updateProjectionMatrix();
+  }
+  function startCamera(){
+    if(cinecam||!previewing||mode!=='character')return false;
+    const actor=session.snapshot().actor;
+    // Keep the mannequin's feet in view at the default vertical FOV: the
+    // close over-the-shoulder camera hid the very gait this preview shows.
+    const config=resolveCineCamConfig({zoom:{initialDistanceM:4.6},framing:{farOffsetUpM:0,zoomRiseFraction:0}});
+    const reference=resolveCineCamConfig(config);
+    applyCineCamBodyHeight(config,1.75,{reference});
+    cinecam=new CineCam({camera,canvas,config,windowTarget:win,documentTarget:doc,
+      isEnabled:()=>controlling(),isMenuOpen:()=>!!scene()?.grabbing,
+      onPointerLockChange:({nowLocked})=>{
+        if(nowLocked&&!controlling())try{doc.exitPointerLock?.();}catch{}
+        if(!disposed)syncUI();
+      },
+    });
+    const yaw=wrap(actor.rotationY+Math.PI);
+    cinecam.reset(actor.position[0],actor.position[1],actor.position[2],cinecam.config.zoom.initialDistanceM,yaw,cinecam.config.input.initialPitchRad);
+    sprint=0;lastPose=null;
+    update(0);syncControl();return true;
+  }
+  /** The visible reticle and the mode come from the actual rendered pose,
+   * including the rig's distance/obstruction hysteresis, not from zoom input. */
+  function syncControl(){
+    if(!controlling())return false;
+    session.setCameraView({yaw:cinecam.state.yawRad,
+      reticleVisible:lastPose?.reticleVisible!==false,firstPerson:cinecam.state.firstPerson});
+    return true;
+  }
+  function stopCamera(){
+    stopTouch();scene()?.cancelGrab();scene()?.setFirstPerson(false);
+    const old=cinecam;cinecam=null;lastPose=null;
+    session.setCameraView({reticleVisible:false,firstPerson:false});
+    old?.exitPointerLock();old?.dispose();
+    restoreEditorView();reticle.hidden=true;
+  }
+  function setMode(next){
+    if(next!=='view'&&next!=='character')return false;
+    if(next==='character'&&!available())return false;
+    if(mode===next)return true;
+    mode=next;scene()?.cancelGrab();clearInput();
+    if(previewing){if(mode==='character')startCamera();else stopCamera();}
+    syncUI();return true;
+  }
+  function resolveObstruction(fx,fy,fz,dx,dy,dz,wanted){
+    const objects=scene()?.obstacles??[];if(!objects.length)return wanted;
+    raycaster.set(new THREE.Vector3(fx,fy,fz),new THREE.Vector3(dx,dy,dz).normalize());raycaster.far=wanted;
+    const hit=raycaster.intersectObjects(objects,false)[0];
+    return hit?Math.max(cinecam.config.obstruction.minBoomDistanceM,hit.distance-cinecam.config.obstruction.hitInsetM):wanted;
+  }
+  function update(dt){
+    if(!controlling())return;
+    const actor=session.snapshot().actor,anchors=scene()?.cameraAnchors()??{};
+    const keys=session.controller.keys,target=(keys.has('ShiftLeft')||keys.has('ShiftRight'))&&actor.speed>.08?1:0;
+    const safe=Number.isFinite(dt)?Math.max(0,dt):0;
+    sprint+=(target-sprint)*(1-Math.exp(-cinecam.config.movement.sprintBlendFollowLambda*safe));
+    const inputs={xM:actor.position[0],zM:actor.position[2],groundYM:actor.position[1],facingYaw:actor.rotationY,
+      crouch01:actor.crouching?1:0,prone01:actor.prone?1:0,velXM:actor.velocity[0],velZM:actor.velocity[2],
+      verticalVelM:actor.velocity[1],sprint01:sprint,resolveObstructionM:resolveObstruction};
+    if(anchors.neck){inputs.neckXM=anchors.neck.x;inputs.neckYM=anchors.neck.y;inputs.neckZM=anchors.neck.z;}
+    let pose;
+    if(cinecam.state.firstPerson){
+      const eye=anchors.eye??new THREE.Vector3(actor.position[0],actor.position[1]+cinecam.config.firstPerson.eyeHeightStandM,actor.position[2]);
+      const forward=cinecam.config.firstPerson.noseForwardM,yaw=cinecam.state.yawRad;
+      const eyePoint={x:eye.x-Math.sin(yaw)*forward,y:eye.y+cinecam.config.firstPerson.noseVerticalOffsetM,z:eye.z-Math.cos(yaw)*forward};
+      pose=cinecam.firstPersonPose(eyePoint,{groundYM:inputs.groundYM,sprint01:sprint,eyeForwardM:0});
+      cinecam.applyPose(pose);
+    }else{
+      pose=cinecam.updateThirdPerson(safe,inputs);
+      cinecam.applyPose(pose,{groundHeightAtMeters:()=>0,minGroundClearanceM:cinecam.config.projection.minGroundClearanceM});
+    }
+    cinecam.updateFov(safe,pose,editorView?.fov);lastPose=pose;reticle.hidden=pose.reticleVisible===false;
+  }
+  function toggleFirstPerson(){
+    if(!controlling())return false;
+    const enabled=cinecam.toggleFirstPerson();
+    if(enabled){cinecam.state.pitchRad=0;scene()?.setFirstPerson(true);camera.near=.025;}
+    else {scene()?.setFirstPerson(false);camera.near=editorView?.near??.05;}
+    camera.updateProjectionMatrix();update(0);syncControl();syncUI();return enabled;
+  }
+  function start({preferPointerLock=true}={}){
+    if(previewing||!available())return false;
+    previousMode=modes.value.mode;wasPaused=!session.running;editorView=captureEditorView();
+    scene()?.cancelGrab();clearInput();previewing=true;
+    try{
+      scene()?.setGameplay(true);layouts.beginPreview();
+      if(wasPaused)session.setRunning(true);
+      if(!modes.setMode('character',{force:true}))throw new Error('Режим управления недоступен');
+      // setMode(force) calls the host even if character was already selected.
+      mode='character';if(!cinecam)startCamera();
+      canvas.focus({preventScroll:true});syncUI();
+      // Call within the initiating mouse click; sandbox restrictions fall back
+      // to drag. Touch input needs absolute coordinates, so never lock for a
+      // touch launch (a mouse on a hybrid device can still click the canvas).
+      if(preferPointerLock)cinecam?.requestPointerLock();
+      return true;
+    }catch(error){
+      console.warn('Не удалось запустить игровой просмотр:',error);
+      stop({focus:false});return false;
+    }
+  }
+  function stop({focus=true}={}){
+    if(!previewing)return false;
+    previewing=false;clearInput();stopCamera();scene()?.setGameplay(false);
+    modes.setMode(previousMode,{force:true});mode=modes.value.mode;
+    layouts.endPreview();
+    if(wasPaused&&session.running)session.setRunning(false);
+    wasPaused=false;editorView=null;syncUI();
+    if(focus&&!disposed)startButton.focus({preventScroll:true});
+    return true;
+  }
+  function reconcileAvailability(){
+    const enabled=available();
+    if(!enabled&&previewing)stop({focus:false});
+    modes.setAvailable('character',enabled);
+    syncUI();
+  }
+  startButton.addEventListener('click',event=>start({preferPointerLock:
+    event.pointerType!=='touch'&&!win.matchMedia?.('(pointer: coarse)')?.matches}),{signal});
+  exit.addEventListener('click',()=>{if(locked())cinecam?.exitPointerLock();else stop();},{signal});
+  doc.addEventListener('keydown',event=>{
+    if(event.defaultPrevented||!previewing||event.key!=='Escape')return;
+    if(locked()){cinecam?.exitPointerLock();event.preventDefault();return;}
+    event.preventDefault();stop();
+  },{signal});
+  for(const button of touch.querySelectorAll('[data-preview-action]'))button.addEventListener('click',event=>{
+    if(!controlling()||!session.running)return;
+    const action=button.dataset.previewAction;
+    if(action==='camera')toggleFirstPerson();
+    else if(action==='crouch')session.toggleCrouch();
+    else if(action==='prone')session.toggleProne();
+    else if(action==='jump')session.jump();
+    if(event.detail>0)button.blur();syncUI();
+  },{signal});
+  // CineCam handles mouse/pointer lock. A single touch on the canvas rotates
+  // with the same sensitivity and pitch clamps when a touch device is used.
+  canvas.addEventListener('pointerdown',event=>{
+    if(event.pointerType!=='touch'||!controlling()||touchPointer||scene()?.grabbing)return;
+    touchPointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+    try{canvas.setPointerCapture(event.pointerId);}catch{}event.preventDefault();
+  },{signal});
+  canvas.addEventListener('pointermove',event=>{
+    if(!touchPointer||touchPointer.id!==event.pointerId||!controlling())return;
+    const input=cinecam.config.input,dx=clamp(event.clientX-touchPointer.x,-input.maxMouseDeltaPx,input.maxMouseDeltaPx);
+    const dy=clamp(event.clientY-touchPointer.y,-input.maxMouseDeltaPx,input.maxMouseDeltaPx);
+    touchPointer.x=event.clientX;touchPointer.y=event.clientY;
+    cinecam.state.yawRad=wrap(cinecam.state.yawRad-dx*input.mouseSensitivityRadPerPixel);
+    const lo=cinecam.state.firstPerson?input.firstPersonPitchMinRad:input.thirdPersonPitchMinRad;
+    const hi=cinecam.state.firstPerson?input.firstPersonPitchMaxRad:input.thirdPersonPitchMaxRad;
+    cinecam.state.pitchRad=clamp(cinecam.state.pitchRad+dy*(input.verticalSensitivityRadPerPixel||input.mouseSensitivityRadPerPixel),lo,hi);
+    event.preventDefault();
+  },{signal});
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,event=>{
+    if(touchPointer?.id===event.pointerId)touchPointer=null;
+  },{signal});
+  const offSession=session.subscribe(state=>{if(!state.running)clearInput();syncUI(state);},{immediate:false});
+  syncUI();
+  return Object.freeze({start,stop,setMode,update,syncControl,toggleFirstPerson,reconcileAvailability,
+    get active(){return previewing;},get controlling(){return controlling();},get cameraActive(){return controlling();},
+    get cinecam(){return cinecam;},get lastPose(){return lastPose;},get mode(){return mode;},
+    dispose(){if(disposed)return false;if(previewing)stop({focus:false});disposed=true;abort.abort();offSession();stopTouch();return true;}});
+}

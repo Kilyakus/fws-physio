@@ -1,7 +1,7 @@
 {
   "name": "fws-physio",
-  "version": "0.1.0",
-  "description": "Независимый физический мир и взаимодействие с предметами на Cannon ES",
+  "version": "0.2.0",
+  "description": "Physio: независимый физический движок, управление персонажами и студия",
   "type": "module",
   "license": "UNLICENSED",
   "repository": {
@@ -9,20 +9,54 @@
     "url": "git+https://github.com/Kilyakus/fws-physio.git"
   },
   "exports": {
-    ".": "./src/index.js",
+    ".": "./src/app/engine/physics/index.js",
+    "./engine": "./api/engine.js",
+    "./cinecam": "./src/app/engine/cinecam/index.js",
+    "./animation": "./src/app/engine/animation/index.js",
+    "./control": "./api/control.js",
+    "./scopes": "./api/scopes.js",
+    "./locomotion/*": "./src/app/engine/movement/mechanics/*",
     "./package.json": "./package.json"
   },
   "files": [
     "src/",
-    "README.md"
+    "api/",
+    "vite.config.js",
+    "README.md",
+    "THIRD_PARTY_NOTICES.txt",
+    "licenses/"
   ],
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --test tests/*.test.js",
+    "test:browser": "node tests/studio.browser.cjs && node tests/preview.browser.cjs && node tests/mocap.browser.cjs && node tests/facing.browser.cjs",
+    "test:browser:mocap": "node tests/mocap.browser.cjs",
+    "test:browser:facing": "node tests/facing.browser.cjs",
+    "build:standalone": "vite build --mode standalone"
   },
   "dependencies": {
     "cannon-es": "0.20.0"
   },
+  "peerDependencies": {
+    "three": ">=0.180.0 <0.190.0"
+  },
+  "peerDependenciesMeta": {
+    "three": {
+      "optional": true
+    }
+  },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19.0"
+  },
+  "devDependencies": {
+    "character-mannequin": "git+https://github.com/Kilyakus/character-mannequin.git#f063e9d6770f40570b7316b5e7abc0683ab460e7",
+    "framework-preparatorio": "git+https://github.com/Kilyakus/framework-preparatorio.git#7abc9db5ca9fd633a0f86497dc79fbf3876ff464",
+    "playwright": "1.64.1",
+    "three": "0.186.1",
+    "uix-preparatorio": "git+https://github.com/Kilyakus/uix-preparatorio.git#4daffb32111b8145ba026b44bb6c3eff76838d23",
+    "vite": "7.3.7",
+    "vite-plugin-singlefile": "2.3.0"
   }
 }

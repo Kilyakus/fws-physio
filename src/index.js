@@ -276,8 +276,12 @@ export class PhysioWorld {
   addActor(id, { position = [0, 0, 0], radius = 0.28, height = 1.7 } = {}) {
     this._assertLive(); if (this.actors.has(id)) return this.actors.get(id);
     const C = this.C, r = positive(radius, 0.28), h = Math.max(r * 2, positive(height, 1.7));
-    const body = new C.Body({mass: 0, type: C.Body.KINEMATIC, collisionFilterGroup: GROUPS.RAGDOLL,
-      collisionFilterMask: GROUPS.PROP, material: this.material});
+    // Cannon also puts kinematic bodies to sleep. Once both the actor and a
+    // resting prop are asleep, broadphase skips their pair, even if the host
+    // later moves the actor. Keep this proxy awake; a low wake threshold lets
+    // even slow walking wake a sleeping prop without waking it while stationary.
+    const body = new C.Body({mass: 0, type: C.Body.KINEMATIC, allowSleep: false, sleepSpeedLimit: 0.001,
+      collisionFilterGroup: GROUPS.RAGDOLL, collisionFilterMask: GROUPS.PROP, material: this.material});
     const span = Math.max(0.001, h - 2 * r);
     body.addShape(new C.Box(new C.Vec3(r * 0.8, span / 2, r * 0.8)));
     body.addShape(new C.Sphere(r), new C.Vec3(0, span / 2, 0));

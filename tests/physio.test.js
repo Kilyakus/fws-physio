@@ -67,6 +67,66 @@ test('contact with moving kinematic actor and directional strike move props', ()
   assert(ball.body.velocity.x>before); p.removeActor('player');p.dispose();
 });
 
+test('a character can wake and push settled balls and crates after standing idle', () => {
+  for (const spec of [
+    {type:'sphere',positionM:[0,.24,0],radiusM:.24,mass:2},
+    {type:'box',positionM:[0,.2,0],halfExtentsM:[.2,.2,.2],mass:3},
+  ]) {
+    const p=new PhysioWorld(),prop=p.createProp(spec);
+    const actor=p.addActor('player',{position:[-1,0,0]});
+    advance(p,4);
+    assert.equal(prop.body.sleepState,CANNON.Body.SLEEPING,'settled prop must actually be asleep');
+    const before=prop.body.position.x;
+    for(let i=0;i<100;i++){p.moveActor('player',[-1+(i+1)*.012,0,0]);p.step(1/60)}
+    assert(prop.body.position.x>before+.08,`${spec.type} was not pushed after idle; actor state ${actor.body.sleepState}, prop state ${prop.body.sleepState}`);
+    assert.equal(actor.body.sleepState,CANNON.Body.AWAKE,'kinematic character must not sleep');
+    p.dispose();
+  }
+});
+
+test('very slow character movement still wakes a sleeping object', () => {
+  const p=new PhysioWorld(),ball=p.createProp({positionM:[0,.24,0],radiusM:.24,mass:2});
+  const actor=p.addActor('player',{position:[-.57,0,0]});advance(p,4);
+  assert.equal(ball.body.sleepState,CANNON.Body.SLEEPING);
+  const before=ball.body.position.x;
+  for(let i=0;i<180;i++){p.moveActor('player',[-.57+(i+1)*.001,0,0]);p.step(1/60)}
+  assert(ball.body.position.x>before+.04,`slow contact did not wake the ball; actor ${actor.body.sleepState}, ball ${ball.body.sleepState}`);
+  p.dispose();
+});
+
+test('independent player and NPC proxies of different heights wake their own props after idle', () => {
+  const p=new PhysioWorld();
+  const balls=[-2,2].map(z=>p.createProp({positionM:[0,.24,z],radiusM:.24,mass:2}));
+  const actors=[['player',1.25,-2],['npc',2.05,2]].map(([id,height,z])=>p.addActor(id,{position:[-1,0,z],height}));
+  advance(p,4);
+  for(const ball of balls)assert.equal(ball.body.sleepState,CANNON.Body.SLEEPING);
+  for(let i=0;i<100;i++){
+    p.moveActor('player',[-1+(i+1)*.012,0,-2]);
+    p.moveActor('npc',[-1+(i+1)*.012,0,2]);
+    p.step(1/60);
+  }
+  for(const [i,ball] of balls.entries())assert(ball.body.position.x>.08,`${actors[i].id} failed to push its ball`);
+  assert(actors.every(a=>a.body.sleepState===CANNON.Body.AWAKE));
+  p.dispose();
+});
+
+test('a stationary awake character does not keep a resting prop awake', () => {
+  const p=new PhysioWorld(),ball=p.createProp({positionM:[0,.24,0],radiusM:.24,mass:2});
+  const actor=p.addActor('idle',{position:[-.52,0,0]});advance(p,5);
+  assert.equal(actor.body.sleepState,CANNON.Body.AWAKE);
+  assert.equal(ball.body.sleepState,CANNON.Body.SLEEPING,'idle actors should not continuously wake props');
+  p.dispose();
+});
+
+test('teleporting an actor does not sweep and launch sleeping props', () => {
+  const p=new PhysioWorld(),ball=p.createProp({positionM:[0,.24,0],radiusM:.24,mass:2});
+  p.addActor('player',{position:[-2,0,0]});advance(p,4);
+  const before=ball.body.position.clone();
+  p.moveActor('player',[2,0,0],{teleport:true});p.step(1/60);
+  assert(ball.body.position.distanceTo(before)<.001);
+  assert.equal(ball.body.sleepState,CANNON.Body.SLEEPING);p.dispose();
+});
+
 test('grab, move, release and cleanup constraints; throw speed is bounded', () => {
   const p=new PhysioWorld();const box=p.createProp({type:'box',positionM:[0,.3,0]});
   const g=p.grab(box,[0,.3,0]);assert(g);p.moveGrab(g,[1,1,0]);advance(p,.5);

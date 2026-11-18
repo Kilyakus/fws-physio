@@ -1,6 +1,6 @@
 import { createLocomotion, createLocomotionState, resetLocomotionState } from './index.js';
 
-// Default movement constants match Resonance's roaming character. Hosts can
+// Default movement constants match a standard roaming character. Hosts can
 // override individual physics/move values through adapter.physicsConfig.
 export const STUDIO_PHYSICS = Object.freeze({ physics: {}, move: {} });
 

@@ -64,7 +64,7 @@ await test('each captured gait drives real mannequin bones; forced selection and
   assert.throws(()=>f.animator.update(0,f.state,{forcedGait:'invented'}),/Unknown captured gait/);
 });
 
-await test('body-relative left, right and backward travel uses real directional Resonance leg paths',()=>{
+await test('body-relative left, right and backward travel uses directional leg paths',()=>{
   function sample(x,z){
     const f=fixture(),poses=[];f.state.moveVel.x=x;f.state.moveVel.z=z;
     for(let i=0;i<70;i++){

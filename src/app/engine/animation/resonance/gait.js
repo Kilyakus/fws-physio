@@ -48,7 +48,7 @@ function advanceGait(dt, speed, style, fwd = 1, right = 0){
   g.backW = (g.backW || 0) + (backTarget - (g.backW || 0)) * dirBlend;
   g.strafeW = (g.strafeW || 0) + (strafeTarget - (g.strafeW || 0)) * dirBlend;
   const run = smooth(GAIT.runFrom, GAIT.runAt, speed);
-  // Forward-runner mocap only applies when moving predominantly forward; backpedalling & strafing use Resonance combat footwork
+  // Forward-runner mocap only applies when moving predominantly forward; backpedalling and strafing use directional footwork
   const mc = (MOCAP_ON && fwd > 0.32 && g.backW < 0.15 && g.strafeW < 0.55) ? mocapStride(speed, player.walking, player.mocapClip) : null;
   const dirStepMul = 1 - 0.22 * g.backW - 0.18 * g.strafeW;
   const stepWant = (mc ? mc.stride / 2 : Math.min(GAIT.step[0] + GAIT.step[1] * speed, GAIT.step[2]))
@@ -113,7 +113,7 @@ function gaitLegs(g, fwd, right, R, vis){
       u = p / g.duty;
       s = sweep * (0.5 - u); lift = 0;
       const toeFwd = u > 0.75 ? (u - 0.75) / 0.25 * 0.45 : u < 0.12 ? -0.18 * (1 - u / 0.12) : 0;   // heel strike, roll, toe-off
-      // Backpedal (Resonance Walking_Backwards): ball/toe reaches back first at u=0, rolls flat, and lifts gently at front release
+      // Backpedal (backward walk): ball/toe reaches back first at u=0, rolls flat, and lifts gently at front release
       const toeBack = u < 0.34 ? 0.28 * (1 - u / 0.34) : u > 0.72 ? -0.14 * ((u - 0.72) / 0.28) : 0;
       toe = lerp(toeFwd, toeBack, g.backW || 0) * (1 - 0.55 * (g.strafeW || 0));
     } else {

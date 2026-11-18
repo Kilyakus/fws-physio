@@ -1,4 +1,4 @@
-// Movement-only retargeting for the Resonance gait. Source algorithms:
+// Movement-only gait retargeting. Source algorithms:
 import * as THREE from 'three';
 import {formFor} from './forms.js';
 import {createResonanceGait} from './gait.js';
@@ -8,7 +8,7 @@ import {createResonanceMocap} from './mocap.js';
 const RAD=180/Math.PI;
 // An unarmed character rests evenly, regardless of the selected combat form.
 const RELAXED_FOOT=Object.freeze({crouch:-.015,splay:0,lead:0,lean:0});
-// Source rig proportions (Resonance characters/_lib/rig.js). Retarget the
+// Source rig proportions. Retarget the
 // vertical pelvis motion using torso height, rather than stretching the
 // source crouch by leg length on long-legged avatars.
 const SOURCE_TORSO_HEIGHT=.16+.30+.48;
@@ -50,7 +50,7 @@ function measure(root,rig){
 export class ResonanceAnimator {
   constructor({root,rig,groundAt}) {
     this.root=root;this.rig=rig;this.info=measure(root,rig);
-    if(!this.info)throw new Error('Resonance gait requires hips and both complete legs');
+    if(!this.info)throw new Error('Built-in gait requires hips and both complete legs');
     const {DIM,hipZ,mirror}=this.info;
     this.group=new THREE.Group();this.vis=new THREE.Group();this.hips=new THREE.Group();
     this.group.add(this.vis);this.vis.scale.x=mirror;this.vis.add(this.hips);
@@ -59,7 +59,7 @@ export class ResonanceAnimator {
     this.R={hips:this.hips,legL:leg(-1),legR:leg(1)};
     this.player={group:this.group,moveVel:{x:0,z:0},walking:false,faceYaw:0};
     this.root.updateWorldMatrix(true,false);const scale=this.root.getWorldScale(new THREE.Vector3());
-    if(Math.max(Math.abs(scale.x-scale.y),Math.abs(scale.z-scale.y))>Math.abs(scale.y)*.02) throw new Error('Non-uniform character scale is not supported by Resonance gait');
+    if(Math.max(Math.abs(scale.x-scale.y),Math.abs(scale.z-scale.y))>Math.abs(scale.y)*.02) throw new Error('Non-uniform character scale is not supported by the built-in gait');
     this.scale=Math.abs(scale.y);if(!(this.scale>1e-8))throw new Error('Character scale is zero');
     this.gait=createResonanceGait({player:this.player,DIM,scale:this.scale,groundAt:groundAt??(()=>this.group.position.y)});
     this.footing=createResonanceFooting({player:this.player,DIM,gait:this.gait,scale:this.scale,footWidthScale:this.info.footWidthScale});
@@ -92,7 +92,7 @@ export class ResonanceAnimator {
     const planted=!!state.grounded && speed<.15;
     this.stanceCrouch+=((planted?foot.crouch:0)-this.stanceCrouch)*Math.min(1,dt*8);
     const grounded=!!state.grounded;
-    // Resonance's unarmed body lean follows velocity and smoothed acceleration.
+    // Unarmed body lean follows velocity and smoothed acceleration.
     const ffx=Math.sin(yaw),ffz=Math.cos(yaw);
     const lf=this.player.moveVel.x*ffx+this.player.moveVel.z*ffz;
     const lr=this.player.moveVel.x*(-ffz)+this.player.moveVel.z*ffx;

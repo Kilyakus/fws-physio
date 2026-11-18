@@ -107,7 +107,7 @@ export class MocapLocomotionAnimator {
 
     const base=neutralPose(this.rig.signs);
     // Walking without Shift holds the captured walk. With Shift the original
-    // Resonance code blends walk/jog/run/sprint by real speed and leg length.
+    // Gait blending follows actual speed and leg length.
     const motionState={...state,walking:grounded&&!running&&!crouching&&!prone};
     let pose=this.resonance.apply(base,dt,motionState,{combat:false,clip:forcedGait});
     let legs=null,legScale=1,source=null;
@@ -188,7 +188,7 @@ export class MocapLocomotionAnimator {
 
     const g=this.resonance.player._gait;
     // Match the actual gait's body-relative decomposition. A lateral/back
-    // stride is Resonance's directional footwork, not a forward CMU clip.
+    // stride uses directional footwork, not a forward CMU clip.
     const yaw=new THREE.Euler().setFromQuaternion(this.resonance.group.quaternion,'YXZ').y;
     const vx=(state.moveVel.x??0)+(state.vel.x??0),vz=(state.moveVel.z??0)+(state.vel.z??0);
     const gaitInfo=Object.freeze({

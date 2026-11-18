@@ -432,7 +432,7 @@ return class MotionController {
       const speedRatio=(Number.isFinite(configuredSpeed)?configuredSpeed:(this.motion === "dance" ? .62 : 1.05))/1.05*runSpeedMultiplier;
       const frame=this.physics.frame(moveVector,this.keys,this.cameraYaw || 0);
       // Preserve the studio's existing absolute crouch/crawl rates while the
-      // ordinary run uses Resonance's full-sized speed.
+      // ordinary run uses the full-sized speed.
       const physicsCfg=this.physics.engine.config;
       const runSpeed=physicsCfg.physics.speed*(physicsCfg.move.sprintMul||1);
       // Shift is a held speed modifier only while crouching. The physical
@@ -451,7 +451,7 @@ return class MotionController {
       gaitState.holsteredRunSpeed=normalGroundSpeed*(frame.forward?(physicsCfg.move.sprintMul||1):1);
       this.physics.step(dt,frame,speedRatio*(1-this.crouchBlend*(1-crouchRate))*(1-this.proneBlend*(1-crawlRate)),{preservePosture:this.crouching||this.prone||this.crouchBlend>0||this.proneBlend>0,stanceSpeed:formFor(this.movementForm).move,accel:formFor(this.movementForm).accel,pivotAllowed:!this.cameraReticleLocked});
       this.physics.publish(root);
-      // Resonance keeps the body facing the camera in the normal reticle view;
+      // The body faces the camera in the normal reticle view;
       // close portrait view uses velocity-facing instead.
       const velocity=this.physics.state.moveVel;
       const locked=!!this.cameraReticleLocked&&Number.isFinite(this.cameraYaw);

@@ -1,4 +1,4 @@
-// Movement preview using the same Resonance gait and airborne state as play.
+// Movement preview uses the same gait and airborne state as gameplay.
 import * as THREE from 'three';
 import {mocapData,mocapEntry} from '../mocap-catalog.js';
 import {ResonanceAnimator} from './animator.js';

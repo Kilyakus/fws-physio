@@ -88,7 +88,7 @@ export class MocapPlayer {
       const a=data.offsets[i],b=data.offsets[j];
       // Captured offsets are metres. PoseRig consumes root-local units, and
       // FBX model roots commonly have scale .01; convert without changing the
-      // shared rig contract used by the other Resonance animations.
+      // shared rig contract used by the other movement animations.
       this.root?.updateWorldMatrix(true,false);const scale=this.root?.getWorldScale(new THREE.Vector3())??new THREE.Vector3(1,1,1);
       pose.offsets={...pose.offsets,hips:[THREE.MathUtils.lerp(a[0],b[0],u)*this.legScale*rigSign*(1-2*blend)/Math.max(Math.abs(scale.x),1e-6),THREE.MathUtils.lerp(a[1],b[1],u)*this.legScale/Math.max(Math.abs(scale.y),1e-6),THREE.MathUtils.lerp(a[2],b[2],u)*this.legScale/Math.max(Math.abs(scale.z),1e-6)]};
     } else if(this.entry.playback==='gait') {

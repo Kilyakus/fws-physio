@@ -7,6 +7,20 @@ export const CHARACTER_MODE=Object.freeze({id:'character',label:'Управле�
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
 const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+const finitePoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z);
+
+/** Prefer Physio's actual eye sockets; fall back to its live neck anchor, then
+ * posture-scaled body height. This mirrors Morphia's head/eye anchor policy. */
+export function resolvePhysioEyePoint({eye,neck,actor,config}={}) {
+  const fp=config?.firstPerson||{};
+  const baseY=Number.isFinite(actor?.position?.[1])?actor.position[1]:0;
+  const expected=actor?.prone?(fp.eyeHeightProneM??.3):actor?.crouching?(fp.eyeHeightCrouchM??1.12):(fp.eyeHeightStandM??1.66);
+  const minEyeRise=actor?.prone ? 0.12 : actor?.crouching ? 0.5 : 1.0;
+  const maxEyeRise=actor?.prone ? 0.65 : actor?.crouching ? 1.5 : 2.0;
+  if(finitePoint(eye)&&eye.y-baseY>=minEyeRise&&eye.y-baseY<=maxEyeRise)return {x:eye.x,y:eye.y,z:eye.z,source:'eyes'};
+  if(finitePoint(neck))return {x:neck.x,y:neck.y+(fp.headBoneEyeOffsetM??.11),z:neck.z,source:'neck'};
+  return {x:actor?.position?.[0]||0,y:baseY+expected,z:actor?.position?.[2]||0,source:'body-height'};
+}
 
 /**
  * Studio-specific adapter around Physio's CineCam. The library owns the rig
@@ -91,8 +105,14 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
    * including the rig's distance/obstruction hysteresis, not from zoom input. */
   function syncControl(){
     if(!controlling())return false;
-    session.setCameraView({yaw:cinecam.state.yawRad,
-      reticleVisible:lastPose?.reticleVisible!==false,firstPerson:cinecam.state.firstPerson});
+    const reticleVisible=lastPose?.reticleVisible!==false;
+    const aimOrigin=reticleVisible&&finitePoint(lastPose?.cam)?lastPose.cam:null;
+    const aimPoint=reticleVisible&&finitePoint(lastPose?.focus)?lastPose.focus:null;
+    // When the dot is visible, use the rendered Physio camera ray as the aim
+    // source (not a guessed body-forward vector or just the orbit input yaw).
+    const yaw=aimOrigin&&aimPoint&&Math.hypot(aimOrigin.x-aimPoint.x,aimOrigin.z-aimPoint.z)>1e-4
+      ?Math.atan2(aimOrigin.x-aimPoint.x,aimOrigin.z-aimPoint.z):cinecam.state.yawRad;
+    session.setCameraView({yaw,reticleVisible,firstPerson:cinecam.state.firstPerson,aimOrigin,aimPoint});
     return true;
   }
   function stopCamera(){
@@ -128,7 +148,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     if(anchors.neck){inputs.neckXM=anchors.neck.x;inputs.neckYM=anchors.neck.y;inputs.neckZM=anchors.neck.z;}
     let pose;
     if(cinecam.state.firstPerson){
-      const eye=anchors.eye??new THREE.Vector3(actor.position[0],actor.position[1]+cinecam.config.firstPerson.eyeHeightStandM,actor.position[2]);
+      const eye=resolvePhysioEyePoint({eye:anchors.eye,neck:anchors.neck,actor,config:cinecam.config});
       const forward=cinecam.config.firstPerson.noseForwardM,yaw=cinecam.state.yawRad;
       const eyePoint={x:eye.x-Math.sin(yaw)*forward,y:eye.y+cinecam.config.firstPerson.noseVerticalOffsetM,z:eye.z-Math.cos(yaw)*forward};
       pose=cinecam.firstPersonPose(eyePoint,{groundYM:inputs.groundYM,sprint01:sprint,eyeForwardM:0});
@@ -137,12 +157,14 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
       pose=cinecam.updateThirdPerson(safe,inputs);
       cinecam.applyPose(pose,{groundHeightAtMeters:()=>0,minGroundClearanceM:cinecam.config.projection.minGroundClearanceM});
     }
-    cinecam.updateFov(safe,pose,editorView?.fov);lastPose=pose;reticle.hidden=pose.reticleVisible===false;
+    // The gameplay view uses Physio CineCam's own FOV baseline, not the
+    // arbitrary editor viewport lens. The editor lens is restored on exit.
+    cinecam.updateFov(safe,pose,cinecam.config.projection.baseFovDeg);lastPose=pose;reticle.hidden=pose.reticleVisible===false;
   }
   function toggleFirstPerson(){
     if(!controlling())return false;
     const enabled=cinecam.toggleFirstPerson();
-    if(enabled){cinecam.state.pitchRad=0;scene()?.setFirstPerson(true);camera.near=.025;}
+    if(enabled){scene()?.setFirstPerson(true);camera.near=.025;}
     else {scene()?.setFirstPerson(false);camera.near=editorView?.near??.05;}
     camera.updateProjectionMatrix();update(0);syncControl();syncUI();return enabled;
   }

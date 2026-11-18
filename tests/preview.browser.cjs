@@ -21,10 +21,12 @@ const unlock=async page=>{
   }
 };
 const cameraState=()=>{
-  const a=window.__physioDebug,v=a.viewport3d,c=v.camera,head=v.getPlugin('physio-scene').mannequin.getObjectByName('Head');
-  return {position:c.position.toArray(),quaternion:c.quaternion.toArray(),fov:c.fov,near:c.near,head:head.scale.toArray(),
+  const a=window.__physioDebug,v=a.viewport3d,c=v.camera,scene=v.getPlugin('physio-scene'),head=scene.mannequin.getObjectByName('Head');
+  return {position:c.position.toArray(),eye:scene.cameraAnchors().eye?.toArray(),quaternion:c.quaternion.toArray(),fov:c.fov,near:c.near,head:head.scale.toArray(),
+    noseVerticalOffset:a.preview.cinecam?.config.firstPerson.noseVerticalOffsetM,
     actor:a.session.snapshot().actor,mode:a.modes.value.mode,active:a.preview.active,controlling:a.preview.controlling,
-    yaw:a.preview.cinecam?.state.yawRad,distance:a.preview.cinecam?.state.distanceM,
+    yaw:a.preview.cinecam?.state.yawRad,pitch:a.preview.cinecam?.state.pitchRad,distance:a.preview.cinecam?.state.distanceM,
+    baseFov:a.preview.cinecam?.config.projection.baseFovDeg,
     first:a.preview.cinecam?.state.firstPerson,pose:a.preview.lastPose?.focusMode,locked:document.pointerLockElement===v.canvas};
 };
 (async()=>{
@@ -59,9 +61,12 @@ const cameraState=()=>{
     await page.waitForFunction(()=>window.__physioDebug.preview.controlling&&window.__physioDebug.session.running);
     await page.waitForFunction(()=>{const r=document.querySelector('canvas').getBoundingClientRect();return r.x===0&&r.y===0&&r.width===innerWidth&&r.height===innerHeight;});
     assert.equal(await page.locator('[data-preview-exit]').isVisible(),true);
+    await page.waitForFunction(()=>Math.abs(window.__physioDebug.viewport3d.camera.fov-
+      window.__physioDebug.preview.cinecam.config.projection.baseFovDeg)<.2,null,{timeout:10000});
     const started=await page.evaluate(cameraState);
     assert.equal(started.mode,'character');assert(dist(started.position,editor.position)>.5);
     assert.equal(started.first,false);
+    assert.equal(started.baseFov,42,'gameplay must use the Physio CineCam FOV, not the editor lens');
     try{
       await page.keyboard.down('w');
       await page.waitForFunction(p=>{const a=window.__physioDebug.session.snapshot().actor.position;return Math.hypot(a[0]-p[0],a[2]-p[2])>.14;},started.actor.position,{timeout:30000,polling:'raf'});
@@ -98,10 +103,14 @@ const cameraState=()=>{
     const distance0=(await page.evaluate(cameraState)).distance;
     await page.mouse.wheel(0,220);
     await page.waitForFunction(d=>window.__physioDebug.preview.cinecam.state.distanceM>d+.1,distance0,{timeout:10000});
+    const pitchBeforeFirstPerson=(await page.evaluate(cameraState)).pitch;
     await page.keyboard.press('v');await page.waitForFunction(()=>window.__physioDebug.preview.cinecam.state.firstPerson&&window.__physioDebug.preview.lastPose?.focusMode==='first-person');
     const fp=await page.evaluate(cameraState);
+    assert(Math.abs(fp.pitch-pitchBeforeFirstPerson)<1e-9,'FP must preserve the active Physio camera pitch');
     assert(fp.near<editor.near&&fp.head[0]<editor.head[0]*.001);
-    assert(fp.position.every(Number.isFinite)&&fp.position[1]>.7);
+    assert(fp.position.every(Number.isFinite)&&fp.position[1]>1.35);
+    assert(Math.abs(fp.position[1]-fp.eye[1]-fp.noseVerticalOffset)<.01,
+      'rendered FP camera must stay attached to the live Physio eye anchor');
     await page.keyboard.press('v');await page.waitForFunction(()=>!window.__physioDebug.preview.cinecam.state.firstPerson);
     assert(dist((await page.evaluate(cameraState)).head,editor.head)<1e-8);
     console.log('PASS CineCam mouse look, wheel zoom, first/third person, eye anchor and head restore');

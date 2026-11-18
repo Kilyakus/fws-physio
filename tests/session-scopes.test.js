@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createPhysioSession,createCharacterController,PhysioWorld} from '../api/engine.js';
 import {createScopeExchange,createDisplayState} from '../api/scopes.js';
 import {bindCharacterInput,createMotionControllerClass} from '../api/control.js';
+import {resolvePhysioEyePoint} from '../src/studio/preview.js';
 
 const advance=(session,seconds)=>{for(let i=0;i<Math.round(seconds*60);i++)session.step(1/60);};
 
@@ -72,6 +73,26 @@ test('small character controller supports movement, jump, posture, bounds and te
 
 const angleDifference=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 const stepController=(controller,frames=40)=>{for(let i=0;i<frames;i++)controller.update(1/60);};
+
+test('Physio first-person camera resolves eye, then head/neck, and rejects a pelvis-level anchor',()=>{
+  const config={firstPerson:{eyeHeightStandM:1.66,eyeHeightCrouchM:1.12,eyeHeightProneM:.3,headBoneEyeOffsetM:.11}};
+  const actor={position:[0,0,0],crouching:false,prone:false};
+  assert.deepEqual(resolvePhysioEyePoint({eye:{x:0,y:1.58,z:0},neck:{x:0,y:1.44,z:0},actor,config}),{x:0,y:1.58,z:0,source:'eyes'});
+  assert.deepEqual(resolvePhysioEyePoint({eye:{x:0,y:.72,z:0},neck:{x:0,y:1.44,z:0},actor,config}),{x:0,y:1.55,z:0,source:'neck'});
+  assert.deepEqual(resolvePhysioEyePoint({actor:{...actor,crouching:true},config}),{x:0,y:1.12,z:0,source:'body-height'});
+});
+
+test('visible reticle sends Physio world aim ray into controller; hidden reticle clears it',()=>{
+  const root={position:{x:0,y:0,z:0},rotation:{y:0}},c=createCharacterController({root});
+  const origin={x:2,y:1.6,z:-4},target={x:0,y:1.4,z:0};
+  c.setCameraView({yaw:1.2,reticleVisible:true,aimOrigin:origin,aimPoint:target});
+  assert.deepEqual(c.cameraAimRay.origin,[2,1.6,-4]);assert.deepEqual(c.cameraAimRay.target,[0,1.4,0]);
+  assert(Math.abs(c.cameraAimRay.direction[0]+2/Math.hypot(2,.2,4))<1e-9);
+  const rayYaw=Math.atan2(2,-4);for(let i=0;i<20;i++)c.update(1/60);
+  assert(angleDifference(root.rotation.y,rayYaw+Math.PI)<.01,'reticle ray, not stale orbit input, sets the aimed body heading');
+  c.setCameraView({yaw:1.2,reticleVisible:false,aimOrigin:origin,aimPoint:target});
+  assert.equal(c.cameraAimRay,null);assert.equal(c.cameraCoupled,false);c.dispose();
+});
 
 test('camera reticle, free view and first person use Morphia-compatible body facing',()=>{
   const root={position:{x:0,y:0,z:0},rotation:{y:0}};

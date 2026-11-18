@@ -19,7 +19,7 @@ export function createCharacterController({root, bounds = null, baseY = 0, speed
   let crouching = false, prone = false, yaw = 0, disposed = false;
   // Backwards-compatible default: a camera yaw alone changes movement axes,
   // not the body's facing. The preview explicitly supplies its camera mode.
-  let cameraReticleLocked = false, cameraFirstPerson = false;
+  let cameraReticleLocked = false, cameraFirstPerson = false, cameraAimRay = null;
   let reticleWasLocked = false, reticleTurnBlend = 0;
   const angleDelta = (target, current) => Math.atan2(Math.sin(target-current),Math.cos(target-current));
   const assertLive = () => {if (disposed) throw new Error('Character controller disposed');};
@@ -48,6 +48,7 @@ export function createCharacterController({root, bounds = null, baseY = 0, speed
     get disposed() {return disposed;},
     get cameraCoupled() {return cameraReticleLocked;},
     get cameraFirstPerson() {return cameraFirstPerson;},
+    get cameraAimRay() {return cameraAimRay;},
     setCameraYaw(value) {assertLive();yaw=finite(value);},
     /** Camera mode and yaw must come from the same view: first person always
      * faces the view, third person only does so while its reticle is visible.
@@ -55,9 +56,19 @@ export function createCharacterController({root, bounds = null, baseY = 0, speed
     setCameraView(view = {}) {
       assertLive();
       if (!view || typeof view!=='object') throw new TypeError('camera view must be an object');
-      yaw=finite(view.yaw,yaw);
       cameraFirstPerson=!!view.firstPerson;
       cameraReticleLocked=cameraFirstPerson||!!view.reticleVisible;
+      const origin=view.aimOrigin,target=view.aimPoint;
+      if(cameraReticleLocked&&origin&&target&&[origin.x,origin.y,origin.z,target.x,target.y,target.z].every(Number.isFinite)){
+        const dx=target.x-origin.x,dy=target.y-origin.y,dz=target.z-origin.z,length=Math.hypot(dx,dy,dz);
+        if(length>1e-5){
+          const o=Object.freeze([origin.x,origin.y,origin.z]),p=Object.freeze([target.x,target.y,target.z]);
+          const direction=Object.freeze([dx/length,dy/length,dz/length]);
+          cameraAimRay=Object.freeze({origin:o,target:p,direction});
+          if(Math.hypot(dx,dz)>1e-5)yaw=Math.atan2(-dx,-dz);
+          else yaw=finite(view.yaw,yaw);
+        }else cameraAimRay=null;
+      }else {cameraAimRay=null;yaw=finite(view.yaw,yaw);}
       if (!cameraReticleLocked) {reticleWasLocked=false;reticleTurnBlend=0;}
       if (cameraFirstPerson) {
         // FPS view is rigid even with no movement, including a paused world.

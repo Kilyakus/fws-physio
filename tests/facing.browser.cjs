@@ -17,6 +17,7 @@ const snapshot=()=>{
   return {actor:s,renderYaw:scene.actor.rotation.y,yaw:p.cinecam?.state.yawRad,
     first:p.cinecam?.state.firstPerson,coupled:d.session.controller.cameraCoupled,
     visible:!reticle.hidden,focusMode:p.lastPose?.focusMode,animation:scene.animation,
+    aimRay:d.session.controller.cameraAimRay,aimPose:p.lastPose?{cam:p.lastPose.cam,focus:p.lastPose.focus}:null,
     camera:v.camera.position.toArray(),direction:direction.toArray(),eye:eye?.toArray(),
     nose:p.cinecam?.config.firstPerson.noseForwardM,noseY:p.cinecam?.config.firstPerson.noseVerticalOffsetM};
 };
@@ -182,6 +183,7 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     assert(Math.hypot(fp1.actor.position[0]-fp0.actor.position[0],fp1.actor.position[2]-fp0.actor.position[2])<.005);
     const targetEye=[fp1.eye[0]-Math.sin(fp1.yaw)*fp1.nose,fp1.eye[1]+fp1.noseY,fp1.eye[2]-Math.cos(fp1.yaw)*fp1.nose];
     assert(Math.hypot(...targetEye.map((v,i)=>v-fp1.camera[i]))<.005,'camera is anchored to the rotated head');
+    assert(fp1.camera[1]>1.25,'standing first person stays at eye/head height, not the pelvis');
     const forward=[Math.sin(fp1.actor.rotationY),Math.cos(fp1.actor.rotationY)],look=[fp1.direction[0],fp1.direction[2]];
     assert((forward[0]*look[0]+forward[1]*look[1])/Math.hypot(...look)>.999,'camera and body look the same way');
     log.firstPersonIdle={yawChange:diff(fp1.yaw,fp0.yaw),bodyError:diff(fp1.actor.rotationY,fp1.yaw+Math.PI),eyeError:Math.hypot(...targetEye.map((v,i)=>v-fp1.camera[i]))};
@@ -193,8 +195,12 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     await page.evaluate(()=>window.__physioDebug.session.resetActor());
     await page.mouse.move(690,220);await page.mouse.wheel(0,1800);
     await page.waitForFunction(()=>{const d=window.__physioDebug;return d.preview.lastPose?.reticleVisible===true&&d.session.controller.cameraCoupled;},null,{timeout:45000,polling:'raf'});
-    await waitAligned();const relock=await page.evaluate(snapshot);assert(relock.visible&&!relock.first);
-    log.relock={bodyError:diff(relock.actor.rotationY,relock.yaw+Math.PI)};
+    await waitAligned();
+    await page.waitForFunction(()=>{const d=window.__physioDebug,r=d.session.controller.cameraAimRay,p=d.preview.lastPose;
+      return r&&p&&Math.hypot(...r.origin.map((v,i)=>v-p.cam[['x','y','z'][i]]))<.06&&
+        Math.hypot(...r.target.map((v,i)=>v-p.focus[['x','y','z'][i]]))<.06;},null,{timeout:10000,polling:'raf'});
+    const relock=await page.evaluate(snapshot);assert(relock.visible&&!relock.first&&relock.aimRay);
+    log.relock={bodyError:diff(relock.actor.rotationY,relock.yaw+Math.PI),aimRay:relock.aimRay};
     console.log('PASS first-person stationary and moving coupling, paused mouse look, return and zoom relock');
 
     // An obstacle can hide the reticle even with the wheel target still far

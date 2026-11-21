@@ -53,11 +53,14 @@
   },
   "devDependencies": {
     "character-mannequin": "git+https://github.com/Kilyakus/character-mannequin.git#f063e9d6770f40570b7316b5e7abc0683ab460e7",
-    "framework-preparatorio": "git+https://github.com/Kilyakus/framework-preparatorio.git#7abc9db5ca9fd633a0f86497dc79fbf3876ff464",
+    "framework-preparatorio": "git+https://github.com/Kilyakus/framework-preparatorio.git",
     "playwright": "1.64.1",
     "three": "0.186.1",
     "uix-preparatorio": "git+https://github.com/Kilyakus/uix-preparatorio.git#4daffb32111b8145ba026b44bb6c3eff76838d23",
     "vite": "7.3.7",
     "vite-plugin-singlefile": "2.3.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

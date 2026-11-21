@@ -19,7 +19,7 @@ export const icons=Object.freeze({
 
 const viewportTemplate=`<section class="v3d-scope physio-viewport" data-viewport3d-scope aria-label="3D Просмотр">
   ${VIEWPORT3D_HEADER_TEMPLATE}
-  <div class="v3d-stage physio-stage">
+  <div class="v3d-stage physio-stage" data-v3d-stage>
     <div class="v3d-container" data-viewport3d-container></div>${VIEWPORT3D_TOOLS_TEMPLATE}
     <div class="viewer-top" aria-hidden="true"><div class="viewer-id"><i></i><span>СЦЕНА / 01</span></div><div class="viewer-focus"><small>В ЦЕНТРЕ</small><b>МАНЕКЕН</b></div></div>
     <div class="viewer-bottom"><div class="gesture" aria-hidden="true"><span>${icons.hand}</span><div><strong>Потяните, чтобы вращать</strong><small>Колёсико — масштаб</small></div></div>

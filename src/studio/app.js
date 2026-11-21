@@ -1,3 +1,4 @@
+import {mountSharedGizmoHost,viewportClasses} from '../shared/viewport3d-shell.js';
 import * as THREE from 'three';
 import {createStudio,resolveConfig,serializeConfig,createCustomSelect,syncRangeFill} from 'uix-preparatorio';
 import {mountScopeNodes,createScopeAvailability,bindScopeDependencies,activateViewport3DScope} from 'framework-preparatorio';
@@ -125,6 +126,7 @@ export async function createStudioApp({mount='#app'}={}) {
       const release=activate({...scopeContext,node,scope});if(typeof release!=='function')throw new Error(`Область ${id} не освободила ресурсы`);active.push(release);
     }
     const node=studio.root.querySelector(registry.get('viewport3d').selector);
+    mountSharedGizmoHost(node.querySelector('[data-v3d-stage]'));
     node.querySelector('[data-camera-reset]').addEventListener('click',()=>exchange.channel('display').resetView());
     let previousTime=null;
     const environmentOptions={gridVisible:display.snapshot().gridVisible,preserveBackground:true};
@@ -136,7 +138,8 @@ export async function createStudioApp({mount='#app'}={}) {
           configure({renderer}){renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;}},
         plugins:[createPhysioScenePlugin({inputRoot:studio.root,inputEngine,
           isInputEnabled:()=>!!preview?.controlling&&availability.has('control'),isControlling:()=>!!preview?.controlling})],
-        ui:{createCustomSelect,syncRangeFill},environmentOptions,
+        ui:{createCustomSelect,syncRangeFill},classes:viewportClasses,environmentOptions,
+        navigationOptions:{isEnabled:()=>!preview?.cameraActive},
         modeOptions:{modes:[CHARACTER_MODE],onModeChange:id=>preview?.setMode(id)??true},
         onReady(viewport){environmentOptions.studioGrid=viewport.getPlugin('physio-scene')?.grid;viewport.canvas.setAttribute('aria-label','Физическая 3D-сцена. В редакторе: мышь — обзор или перетаскивание предметов. После запуска: WASD — движение, мышь — камера.');},
         orbitOptions:{target:new THREE.Vector3(0,.92,0),minDistance:2.4,maxDistance:15,isEnabled:()=>!preview?.cameraActive},

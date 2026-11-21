@@ -14,6 +14,7 @@
     "./cinecam": "./src/app/engine/cinecam/index.js",
     "./animation": "./src/app/engine/animation/index.js",
     "./control": "./api/control.js",
+    "./contracts/locomotion": "./api/contracts/locomotion.js",
     "./scopes": "./api/scopes.js",
     "./locomotion/*": "./src/app/engine/movement/mechanics/*",
     "./package.json": "./package.json"

@@ -166,9 +166,11 @@ animation.update(dt, controller.physics.state, {
   Пример и контракт хоста — `src/app/engine/cinecam/README.md`.
 - `fws-physio/control` — `PhysicsBridge`, лёгкий контроллер,
   `bindCharacterInput` и `createMotionControllerClass`. Последняя фабрика
-  принимает от хоста Three.js, риг и анимационные адаптеры; Morphia использует
-  эту точку расширения, а свои расширяемый каталог анимаций и Spring-IK
-  оставляет у себя. Её каталог не перенаправлен на новый статический набор Physio.
+  принимает от хоста Three.js, риг и анимационные адаптеры; Physio не импортирует
+  Animio или другой пакет анимаций напрямую.
+- `fws-physio/contracts/locomotion` — data-only tuning контракт `GAIT` / `FOOTING`.
+  Его могут читать механика и анимация, не импортируя друг друга. Старый путь
+  `fws-physio/locomotion/config/gait-config.js` сохранён как совместимый экспорт.
 - `fws-physio/animation` — семь наборов сэмплов Morphia и их проигрыватель,
   ретаргетинг, IK, `MocapLocomotionAnimator` и `MapPoseRig`. Этот модуль
   импортируется только при необходимости и использует Three.js хоста.

@@ -1,6 +1,6 @@
 // Per-character factory replaces the original global player and fixed hero rig.
 import * as THREE from 'three';
-import { GAIT as SOURCE_GAIT } from '../../movement/mechanics/config/gait-config.js';
+import { GAIT as SOURCE_GAIT } from '../../contracts/locomotion.js';
 import { createResonanceMocap } from './mocap.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function createResonanceGait({player,DIM,scale=1.18,groundAt=()=>player.group.position.y,stepUp=.5,config=SOURCE_GAIT}) {

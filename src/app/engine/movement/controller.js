@@ -722,12 +722,14 @@ return class MotionController {
     // follow the source swing toward the next terrain-aware landing. The
     // earlier source-pose IK and floor pass remain responsible for shape;
     // this pass constrains feet after the visual hip correction.
-    const crouchWalking=!this.preview&&!this.suspendPhysics&&this.crouching&&this.physics.state.grounded&&
-      this.mocapPlayer?.id==='mocap-crouch-walk'&&this._crouchStylePose?.legs&&rig&&!this.poseLocked;
-    if(crouchWalking){
+    const crouchCaptured=!this.preview&&!this.suspendPhysics&&this.crouching&&this.physics.state.grounded&&
+      ['mocap-crouch-idle','mocap-crouch-walk'].includes(this.mocapPlayer?.id)&&this._crouchStylePose?.legs&&rig&&!this.poseLocked;
+    if(crouchCaptured){
       if(!this._crouchFooting||this._crouchFooting.rig!==rig||this._crouchFooting.root!==root)this._crouchFooting=new CrouchFooting({rig,root});
       const floor=(Number.isFinite(this.physics.state.groundY)?this.physics.state.groundY:this.baseY)-this.baseY;
-      const legs=orientCrouchLegs(this._crouchStylePose.legs,root,this._crouchStrideDirection??this.physics.state,false,this._crouchStyleTransition?THREE.MathUtils.smoothstep(this._crouchStyleTransition.time,0,.25):1),scale=this._crouchStylePose.legScale;
+      const walk=this.mocapPlayer.id==='mocap-crouch-walk';
+      const legs=walk?orientCrouchLegs(this._crouchStylePose.legs,root,this._crouchStrideDirection??this.physics.state,false,this._crouchStyleTransition?THREE.MathUtils.smoothstep(this._crouchStyleTransition.time,0,.25):1):this._crouchStylePose.legs;
+      const scale=this._crouchStylePose.legScale;
       const targets=this._crouchFooting.update({legs,dt,floor,groundAt:this.physics.world.groundAt,groundContext:this.physics.world,allowPlant:this._crouchMirrorMix<.03||this._crouchMirrorMix>.97});
       solveCrouchLegs(rig,root,legs,scale,this.crouchBlend,targets);
       this.adapter.updateBeforeGround?.(avatar,this.activeCharacter);

@@ -30,7 +30,8 @@ export function resolvePhysioEyePoint({eye,neck,actor,config}={}) {
 export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,session,availability,startButton}) {
   const {THREE,camera,canvas}=viewport,doc=canvas.ownerDocument,win=doc.defaultView;
   const abort=new AbortController(),{signal}=abort;
-  const exit=node.querySelector('[data-preview-exit]'),hint=node.querySelector('[data-preview-hint]');
+  const exit=node.querySelector('[data-preview-exit]');
+  let hintText='ЛКМ — обзор или перетаскивание предметов · колёсико — масштаб';
   const reticle=node.querySelector('[data-preview-reticle]'),touch=node.querySelector('[data-preview-touch]');
   const touchButtons=[...touch.querySelectorAll('button')],raycaster=new THREE.Raycaster();
   let mode=modes.value.mode,previewing=false,disposed=false,cinecam=null,lastPose=null,editorView=null;
@@ -47,24 +48,24 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
   function syncUI(state=session.snapshot()){
     startButton.disabled=!available();
     startButton.title=startButton.disabled?'Для запуска необходимы 3D-сцена, физика и управление':'Запустить игровой просмотр';
-    exit.hidden=!previewing;hint.hidden=!previewing;touch.hidden=!controlling();
+    exit.hidden=!previewing;touch.hidden=!controlling();
     node.dataset.previewMode=previewing?mode:'editor';
-    if(!previewing){reticle.hidden=true;return;}
+    if(!previewing){hintText='ЛКМ — обзор или перетаскивание предметов · колёсико — масштаб';reticle.hidden=true;return;}
     const active=controlling(),capture=locked();
     setText(exit.querySelector('span'),capture?'Освободить курсор':'Вернуться в редактор');
     exit.setAttribute('aria-label',capture?'Освободить курсор: Escape':'Вернуться в редактор: Escape');
     if(!active){
-      setText(hint,'Просмотр сцены · выберите «Управление», чтобы вернуться к персонажу · Esc — редактор');
+      hintText='Просмотр сцены · выберите «Управление», чтобы вернуться к персонажу · Esc — редактор';
       reticle.hidden=true;
     }else if(!state.running){
-      setText(hint,'Симуляция на паузе · движение остановлено · Esc — курсор / редактор');
+      hintText='Симуляция на паузе · движение остановлено · Esc — курсор / редактор';
     }else{
       const coarse=win.matchMedia?.('(pointer: coarse)')?.matches;
-      setText(hint,coarse
+      hintText=coarse
         ?'Кнопки — движение · проведите по экрану для обзора · «Вид» — камера'
         :capture
           ?'WASD — движение · Shift — бег · Пробел — прыжок · C / X — поза · V — камера · Esc — курсор'
-          :'WASD — движение · мышь — камера · колесо — масштаб · Shift + ЛКМ — предмет · V — вид · Esc — редактор');
+          :'WASD — движение · мышь — камера · колесо — масштаб · Shift + ЛКМ — предмет · V — вид · Esc — редактор';
     }
     for(const button of touchButtons)button.disabled=!state.running;
     for(const [action,value] of [['crouch',state.actor.crouching],['prone',state.actor.prone]])
@@ -246,7 +247,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
   const offSession=session.subscribe(state=>{if(!state.running)clearInput();syncUI(state);},{immediate:false});
   syncUI();
   return Object.freeze({start,stop,setMode,update,syncControl,toggleFirstPerson,reconcileAvailability,
-    get active(){return previewing;},get controlling(){return controlling();},get cameraActive(){return controlling();},
+    get hint(){return hintText;},get active(){return previewing;},get controlling(){return controlling();},get cameraActive(){return controlling();},
     get cinecam(){return cinecam;},get lastPose(){return lastPose;},get mode(){return mode;},
     dispose(){if(disposed)return false;if(previewing)stop({focus:false});disposed=true;abort.abort();offSession();stopTouch();return true;}});
 }

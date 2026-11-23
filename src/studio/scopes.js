@@ -92,7 +92,7 @@ export function activatePhysics({node,exchange}) {
   return ()=>{abort.abort();offSim();offSelection();};
 }
 
-export function activateControl({node,exchange}) {
+export function activateControl({node,exchange,session}) {
   const control=exchange.channel('control'),simulation=exchange.channel('simulation'),display=exchange.channel('display');
   const abort=new AbortController(),{signal}=abort;
   const $=s=>node.querySelector(s);
@@ -108,8 +108,7 @@ export function activateControl({node,exchange}) {
     $('[data-actor-speed]').textContent=`${state.speed.toFixed(2)} м/с`;
     for(const [selector,active] of [['[data-crouch]',state.crouching],['[data-prone]',state.prone]]){const b=$(selector);b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}
   });
-  const offSim=simulation.subscribe(state=>{
-    for(const button of node.querySelectorAll('[data-move],[data-crouch],[data-prone],[data-jump]'))button.disabled=!state.running;
-  });
-  return ()=>{abort.abort();offControl();offSim();offDisplay();};
+  const syncEnabled=()=>{const running=simulation.value.running,isProp=session.snapshot().playerModel!=='capsule';for(const button of node.querySelectorAll('[data-move],[data-jump]'))button.disabled=!running;for(const button of node.querySelectorAll('[data-crouch],[data-prone]'))button.disabled=!running||isProp;node.querySelector('[data-animation-gait]').disabled=isProp;const title=node.querySelector('.control-card-heading b');if(title)title.textContent=isProp?(session.snapshot().playerModel==='box'?'Куб':'Сфера'):'Капсульный манекен';};
+  const offSim=simulation.subscribe(syncEnabled),offPlayer=session.subscribe(syncEnabled);
+  return ()=>{abort.abort();offControl();offSim();offPlayer();offDisplay();};
 }

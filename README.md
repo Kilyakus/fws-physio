@@ -117,7 +117,7 @@ jump/land `13_11`, а также два набора сэмплов, сняты�
 Three.js не требуют. Например, для корня Three.js с уже сопоставленными костями:
 
 ```js
-import { createCharacterController } from 'fws-physio/control';
+import { createCharacterController } from 'fws-physio/engine';
 import { createModelPoseRig, MocapLocomotionAnimator } from 'fws-physio/animation';
 
 const controller = createCharacterController({ root }); // root — THREE.Group
@@ -164,24 +164,24 @@ animation.update(dt, controller.physics.state, {
   реализацию; адаптеры якорей тела, препятствий и вида редактора остаются в
   каждой студии. Rephlexia в этой поставке сохраняет свою локальную камеру.
   Пример и контракт хоста — `src/app/engine/cinecam/README.md`.
-- `fws-physio/control` — `PhysicsBridge`, лёгкий контроллер,
+- `fws-physio/engine` — `PhysicsBridge`, лёгкий контроллер,
   `bindCharacterInput` и `createMotionControllerClass`. Последняя фабрика
   принимает от хоста Three.js, риг и анимационные адаптеры; Physio не импортирует
   Animio или другой пакет анимаций напрямую.
-- `fws-physio/contracts/locomotion` — data-only tuning контракт `GAIT` / `FOOTING`.
+- `fws-physio/engine` — data-only tuning контракт `GAIT` / `FOOTING`.
   Его могут читать механика и анимация, не импортируя друг друга. Старый путь
   `fws-physio/locomotion/config/gait-config.js` сохранён как совместимый экспорт.
 - `fws-physio/animation` — семь наборов сэмплов Morphia и их проигрыватель,
   ретаргетинг, IK, `MocapLocomotionAnimator` и `MapPoseRig`. Этот модуль
   импортируется только при необходимости и использует Three.js хоста.
-- `fws-physio/scopes` — `createScopeExchange` и `createDisplayState` для
+- `fws-physio/studio` — `createScopeExchange` и `createDisplayState` для
   независимых областей студии. Это отдельная граница, не визуальная оболочка.
 
 Пример сессии и scopes (хост вызывает `step` в своём цикле):
 
 ```js
 import { createPhysioSession } from 'fws-physio/engine';
-import { createDisplayState, createScopeExchange } from 'fws-physio/scopes';
+import { createDisplayState, createScopeExchange } from 'fws-physio/studio';
 
 const session = createPhysioSession();
 const display = createDisplayState();
@@ -339,3 +339,40 @@ Spring-IK. Локальная проверка Morphia использовала 
 подменяла подготовку гардероба при старте; она не подтверждает Git-установку
 Physio или все варианты моделей. Это базовая физика предметов, а не
 универсальный сетевой/детерминированный движок и не полная физика рэгдолла.
+
+## Статус 3D-просмотра
+
+Режим, состояние симуляции, выбранный объект и подсказки показаны в общей
+строке viewport3d framework-preparatorio. При выборе физического объекта XYZ
+соответствует его текущим мировым координатам; без выбора показано `—`.
+Сброс вида находится в панели viewport. Прицел, сенсорные кнопки и выход из
+игрового просмотра остаются доступными как функциональные элементы.
+
+Для сборки из Git требуется опубликованный framework-preparatorio с API строки
+состояния. Lockfile помечен `x-pending-publication`: после публикации обновите
+его через `npm install --package-lock-only --legacy-peer-deps`, затем установите
+зависимости. Автономный HTML включает проверенную локальную сборку.
+
+### Панели «Объект» и «Структура»
+
+В `fws-physio/studio` находятся шаблон и контроллер выбора объекта
+`createPhysioObjectTemplate` / `mountPhysioObjectSelector`, а также
+`collectObjectStructure` и `renderObjectStructure`. Хост передаёт источник
+объектов и владеет выбором, импортом и жизненным циклом сцены; узлы дерева
+могут расширяться собственными действиями и группами. Animio добавляет класс,
+стиль и Spring-IK; Morphia использует эти реализации через `fws-animio/studio`.
+В каталоге `api` находятся только `engine.js` и `studio.js`. Старые пакетные
+подпути `control`, `contracts/locomotion` и `scopes` остаются алиасами.
+
+
+### Управляемый объект и предметы сцены
+
+«Объект» выбирает модель игрока: капсульного персонажа, куб или сферу.
+Для встроенных моделей Physio формирует 3D-превью; физический контроллер и
+создание превью экспортируются через `fws-physio/engine` и `fws-physio/studio`
+соответственно, а Animio добавляет свои позы и классы. Список предметов физической
+сцены и их выделение для настройки остаются независимыми от управляемой модели.
+Кнопка «Объект» в отображении скрывает или показывает текущую модель игрока.
+
+#### Цвета управляемых PROP и миниатюр
+`makePropVisual(type, radius, {colors})` принимает палитру хоста `{box, sphere}`; без неё сохраняется совместимая палитра `PROP_COLORS`. Physio передаёт `PHYSIO_PROP_COLORS` и в меш, и в `makePhysioObjectPortraits({…, propColors})`, чтобы изображение селектора соответствовало цвету модели. Animio и Morphia задают собственные цвета; материалы и палитра одного хоста не изменяют другие студии.

@@ -1,3 +1,5 @@
+import {PHYSIO_STRUCTURE_PANEL,PHYSIO_STRUCTURE_ICON_PATH} from '../../api/studio.js';
+import {VIEWPORT3D_STATUS_TEMPLATE} from 'framework-preparatorio/scopes/viewport3d';
 import {createScopeRegistry,createViewport3DScope,VIEWPORT3D_HEADER_TEMPLATE,VIEWPORT3D_TOOLS_TEMPLATE} from 'framework-preparatorio';
 
 const svg=(paths)=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
@@ -21,12 +23,8 @@ const viewportTemplate=`<section class="v3d-scope physio-viewport" data-viewport
   ${VIEWPORT3D_HEADER_TEMPLATE}
   <div class="v3d-stage physio-stage" data-v3d-stage>
     <div class="v3d-container" data-viewport3d-container></div>${VIEWPORT3D_TOOLS_TEMPLATE}
-    <div class="viewer-top" aria-hidden="true"><div class="viewer-id"><i></i><span>СЦЕНА / 01</span></div><div class="viewer-focus"><small>В ЦЕНТРЕ</small><b>МАНЕКЕН</b></div></div>
-    <div class="viewer-bottom"><div class="gesture" aria-hidden="true"><span>${icons.hand}</span><div><strong>Потяните, чтобы вращать</strong><small>Колёсико — масштаб</small></div></div>
-      <div class="viewer-actions"><button type="button" class="viewer-button" data-camera-reset title="Вернуть исходный вид" aria-label="Вернуть исходный вид">${icons.reset}</button></div></div>
     <button type="button" class="preview-exit" data-preview-exit hidden><kbd>Esc</kbd><span>Вернуться в редактор</span></button>
     <div class="b-play-reticle" id="playReticle" data-preview-reticle hidden aria-hidden="true"></div>
-    <div class="preview-hint" data-preview-hint hidden role="status" aria-live="polite"></div>
     <div class="preview-touch" data-preview-touch hidden aria-label="Сенсорное управление">
       <div class="preview-touch-movement" role="group" aria-label="Движение персонажа">
         <span></span><button type="button" data-move="up" aria-label="Вперёд">▲</button><span></span>
@@ -42,16 +40,7 @@ const viewportTemplate=`<section class="v3d-scope physio-viewport" data-viewport
     </div>
     <div class="stage-error" data-stage-error hidden role="status">Не удалось запустить 3D-графику. Проверьте поддержку WebGL в браузере.</div>
   </div>
-</section>`;
-
-const displayTemplate=`<section class="display-scope" data-display-scope>
-  <div class="display-cards" role="group" aria-label="Отображение сцены">
-    <button type="button" class="display-card active" data-display="character" aria-pressed="true"><span>${icons.person}</span><div><b>Манекен</b><small>Капсульный риг</small></div></button>
-    <button type="button" class="display-card active" data-display="grid" aria-pressed="true"><span>${icons.floor}</span><div><b>Сетка</b><small>Опора сцены</small></div></button>
-    <button type="button" class="display-card" data-display="collider" aria-pressed="false"><span>${icons.collider}</span><div><b>Коллайдер</b><small>Тело персонажа</small></div></button>
-  </div>
-  <details class="display-help"><summary>О сцене и управлении</summary><p>Манекен взаимодействует с предметами. В редакторе перетаскивайте их мышью. Нажмите «Запустить», чтобы управлять персонажем с клавиатуры. Коллайдер можно показать отдельно. Манекен доступен для некоммерческого использования.</p><button type="button" class="license-link" data-show-licenses>Лицензии и ограничения →</button></details>
-  <div class="display-footer"><span class="status-dot"></span><span>ДВИЖОК PHYSIO</span><b data-display-status>АКТИВЕН</b></div>
+  ${VIEWPORT3D_STATUS_TEMPLATE}
 </section>`;
 
 const physicsTemplate=`<section class="section-workspace" data-physics-scope>
@@ -80,10 +69,10 @@ const physicsTemplate=`<section class="section-workspace" data-physics-scope>
     <p class="section-description">Выберите предмет в сцене или в списке.</p>
     <div class="object-list" data-object-list></div>
     <div class="add-label">ДОБАВИТЬ ОБЪЕКТ</div><div class="add-row">
-      <button type="button" data-add="sphere">${icons.ball}<span>Мяч</span></button><button type="button" data-add="box">${icons.box}<span>Куб</span></button><button type="button" data-add="pendulumBag">${icons.bag}<span>Груша</span></button>
+      <button type="button" data-add="sphere">${icons.ball}<span>Сфера</span></button><button type="button" data-add="box">${icons.box}<span>Куб</span></button><button type="button" data-add="pendulumBag">${icons.bag}<span>Груша</span></button>
     </div>
     <div class="inspector" data-inspector><div class="inspector-head"><b data-selected-label>Объект не выбран</b><span data-selected-type>ВЫБОР</span></div>
-      <p data-selected-empty>Выберите мяч, куб или грушу для настройки.</p>
+      <p data-selected-empty>Выберите сферу, куб или грушу для настройки.</p>
       <div data-selected-settings hidden><label class="mass-row">Масса <span><input data-mass type="number" min="0.1" max="100" step="0.1" inputmode="decimal"> кг</span></label>
         <div class="button-row"><button type="button" class="button button-light" data-impulse>Применить импульс</button><button type="button" class="button button-light danger" data-remove>Удалить</button></div></div>
     </div>
@@ -124,22 +113,21 @@ const controlTemplate=`<section class="section-workspace" data-control-scope>
 export function createPhysioRegistry() {
   const registry=createScopeRegistry();
   registry.register(createViewport3DScope({enabled:true,scope:{areaId:'viewport',label:'3D Просмотр',hint:'',hideable:false,
-    iconPath:'M8 1.6a6.4 6.4 0 1 0 0 12.8A6.4 6.4 0 0 0 8 1.6z M1.8 8h12.4 M8 1.6c2 1.7 3 3.8 3 6.4s-1 4.7-3 6.4 M8 1.6C6 3.3 5 5.4 5 8s1 4.7 3 6.4',
+    iconPath:'M2.2 4.6 8 1.8l5.8 2.8v6.8L8 14.2l-5.8-2.8V4.6Z M2.2 4.6 8 7.4l5.8-2.8 M8 7.4v6.8',
     template:viewportTemplate}}));
-  registry.register(Object.freeze({id:'display',areaId:'display',label:'Отображение',hint:'Объект / 3D',selector:'[data-display-scope]',hideable:true,
-    iconPath:'M2 3h12v9H2z M5.5 14h5 M8 12v2 M5 7.5a3 3 0 1 0 6 0 3 3 0 0 0-6 0',template:displayTemplate}));
   registry.register(Object.freeze({id:'physics',areaId:'physics',label:'Физика',hint:'Симуляция / объекты',selector:'[data-physics-scope]',hideable:true,
     iconPath:'M8 1.6a6.4 6.4 0 1 0 0 12.8A6.4 6.4 0 0 0 8 1.6z M8 4v4l2.5 1.5',template:physicsTemplate}));
   registry.register(Object.freeze({id:'control',areaId:'control',label:'Управление',hint:'Персонаж / движение',selector:'[data-control-scope]',hideable:true,
     iconPath:'M8 1.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M8 5.5v4.2 M4 8l4-2 4 2 M8 9.7 5 14 M8 9.7 11 14',template:controlTemplate}));
+  registry.register(Object.freeze({id:'structure',areaId:'structure',label:'Структура',hint:'Структура объекта',selector:'.ai-structure',hideable:true,iconPath:PHYSIO_STRUCTURE_ICON_PATH,template:PHYSIO_STRUCTURE_PANEL}));
   return registry;
 }
 
 const tab=id=>({type:'tab-area',widgets:[id],currentIndex:0});
 export const defaultLayouts=Object.freeze({
- wide:{type:'split-area',orientation:'horizontal',sizes:[.65,.35],children:[tab('viewport'),{type:'split-area',orientation:'vertical',sizes:[.35,.65],children:[tab('display'),{type:'tab-area',widgets:['physics','control'],currentIndex:0}]}]},
- medium:{type:'split-area',orientation:'horizontal',sizes:[.57,.43],children:[tab('viewport'),{type:'split-area',orientation:'vertical',sizes:[.36,.64],children:[tab('display'),{type:'tab-area',widgets:['physics','control'],currentIndex:0}]}]},
- compact:{type:'tab-area',widgets:['viewport','display','physics','control'],currentIndex:0},
+ wide:{type:'split-area',orientation:'horizontal',sizes:[.65,.35],children:[tab('viewport'),{type:'split-area',orientation:'vertical',sizes:[.38,.62],children:[{type:'tab-area',widgets:['structure'],currentIndex:0},{type:'tab-area',widgets:['physics','control'],currentIndex:0}]}]},
+ medium:{type:'split-area',orientation:'horizontal',sizes:[.57,.43],children:[tab('viewport'),{type:'split-area',orientation:'vertical',sizes:[.42,.58],children:[{type:'tab-area',widgets:['structure'],currentIndex:0},{type:'tab-area',widgets:['physics','control'],currentIndex:0}]}]},
+ compact:{type:'split-area',orientation:'vertical',sizes:[.48,.25,.27],children:[tab('viewport'),{type:'tab-area',widgets:['structure'],currentIndex:0},{type:'tab-area',widgets:['physics','control'],currentIndex:0}]},
 });
 export const layoutMode=width=>width<680?'compact':width<1020?'medium':'wide';
-export const placements=Object.freeze({display:{ref:'viewport',mode:'split-right'},physics:{ref:'display',mode:'split-bottom'},control:{ref:'physics',mode:'tab-after'}});
+export const placements=Object.freeze({structure:{ref:'viewport',mode:'split-right'},physics:{ref:'structure',mode:'split-bottom'},control:{ref:'physics',mode:'tab-after'}});

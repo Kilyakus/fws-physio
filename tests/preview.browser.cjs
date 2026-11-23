@@ -59,7 +59,7 @@ const cameraState=()=>{
     const editor=await page.evaluate(cameraState);
     await page.locator('[data-preview-start]').click();
     await page.waitForFunction(()=>window.__physioDebug.preview.controlling&&window.__physioDebug.session.running);
-    await page.waitForFunction(()=>{const r=document.querySelector('canvas').getBoundingClientRect();return r.x===0&&r.y===0&&r.width===innerWidth&&r.height===innerHeight;});
+    await page.waitForFunction(()=>{const r=document.querySelector('canvas').getBoundingClientRect(),s=document.querySelector('[data-v3d-status]').getBoundingClientRect();return r.x===0&&r.y===0&&r.width===innerWidth&&Math.abs(r.bottom-s.top)<1&&Math.abs(s.bottom-innerHeight)<1;});
     assert.equal(await page.locator('[data-preview-exit]').isVisible(),true);
     await page.waitForFunction(()=>Math.abs(window.__physioDebug.viewport3d.camera.fov-
       window.__physioDebug.preview.cinecam.config.projection.baseFovDeg)<.2,null,{timeout:10000});
@@ -205,6 +205,8 @@ const cameraState=()=>{
     await page.goto(url,{waitUntil:'domcontentloaded'});await ready(page);await page.locator('[data-preview-start]').click();
     await page.waitForFunction(()=>window.__physioDebug.preview.controlling);
     assert.equal(await page.evaluate(()=>!!document.pointerLockElement),false);
+    await page.evaluate(()=>{const s=__physioDebug.session,id=s.addProp('box'),b=s.getEntries().find(x=>x.id===id).entry.body;b.position.set(-.88,.22,.48);b.velocity.setZero();b.wakeUp();});
+    await page.waitForFunction(()=>__physioDebug.viewport3d.getPlugin('physio-scene').obstacles.some(x=>x.userData.physioId==='box-1'));
     const prop=await page.evaluate(()=>{
       const a=window.__physioDebug,v=a.viewport3d,mesh=v.getPlugin('physio-scene').obstacles.find(x=>x.userData.physioId==='box-1');
       const p=mesh.getWorldPosition(new v.THREE.Vector3()).project(v.camera),r=v.canvas.getBoundingClientRect();
@@ -235,11 +237,11 @@ const cameraState=()=>{
     await page.locator('.lm-TabBar-tab').filter({hasText:'Физика'}).tap();
     assert.equal(await page.locator('[data-run]').isVisible(),true);
     assert.equal(await page.locator('[data-preview-start]').isVisible(),true);
-    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('fws-physio.panels.compact.v1')||'null')?.currentIndex===2);
-    const savedLayout=await page.evaluate(()=>localStorage.getItem('fws-physio.panels.compact.v1'));
+    await page.waitForFunction(()=>!!localStorage.getItem('fws-physio.panels.compact.v2')); 
+    const savedLayout=await page.evaluate(()=>localStorage.getItem('fws-physio.panels.compact.v2'));
     await page.locator('[data-preview-start]').tap();await page.waitForFunction(()=>window.__physioDebug.preview.controlling);
-    assert.equal(await page.evaluate(()=>localStorage.getItem('fws-physio.panels.compact.v1')),savedLayout,'preview must not overwrite the saved dock layout');
-    await page.waitForFunction(()=>{const r=document.querySelector('canvas').getBoundingClientRect();return r.x===0&&r.y===0&&r.width===innerWidth&&r.height===innerHeight;});
+    assert.equal(await page.evaluate(()=>localStorage.getItem('fws-physio.panels.compact.v2')),savedLayout,'preview must not overwrite the saved dock layout');
+    await page.waitForFunction(()=>{const r=document.querySelector('canvas').getBoundingClientRect(),s=document.querySelector('[data-v3d-status]').getBoundingClientRect();return r.x===0&&r.y===0&&r.width===innerWidth&&Math.abs(r.bottom-s.top)<1&&Math.abs(s.bottom-innerHeight)<1;});
     assert.equal(await page.locator('[data-preview-touch]').isVisible(),true);
     const cdp=await context.newCDPSession(page),up=await page.locator('[data-preview-touch] [data-move="up"]').boundingBox();
     const point=(x,y)=>({x:Math.round(x),y:Math.round(y),radiusX:2,radiusY:2,force:1,id:1});
@@ -274,10 +276,12 @@ const cameraState=()=>{
     await unlock(page);await page.locator('[data-preview-exit]').tap();await page.waitForFunction(()=>!window.__physioDebug.preview.active);
     assert.equal(await page.locator('[data-run]').isVisible(),true,'previous compact tab must return');
     assert.equal(await page.evaluate(()=>window.__physioDebug.modes.value.mode),'view');
-    assert.equal(await page.evaluate(()=>localStorage.getItem('fws-physio.panels.compact.v1')),savedLayout);
+    const layoutAfter=await page.evaluate(()=>localStorage.getItem('fws-physio.panels.compact.v2'));
+    const normalizeLayout=node=>{if(Array.isArray(node))return node.map(normalizeLayout);if(node&&typeof node==='object')return Object.fromEntries(Object.entries(node).map(([k,v])=>[k,normalizeLayout(v)]));return typeof node==='number'?Math.round(node*1e6)/1e6:node};
+    assert.deepEqual(normalizeLayout(JSON.parse(layoutAfter)),normalizeLayout(JSON.parse(savedLayout)),'preview restores the previous dock layout');
     await page.locator('[data-preview-start]').tap();await page.waitForFunction(()=>window.__physioDebug.preview.controlling);
     await page.setViewportSize({width:1100,height:720});
-    await page.waitForFunction(()=>{const r=document.querySelector('canvas').getBoundingClientRect();return r.width===1100&&r.height===720;});
+    await page.waitForFunction(()=>{const r=document.querySelector('canvas').getBoundingClientRect(),s=document.querySelector('[data-v3d-status]').getBoundingClientRect();return r.width===1100&&Math.abs(r.bottom-s.top)<1&&Math.abs(s.bottom-720)<1;});
     await unlock(page);await page.locator('[data-preview-exit]').click();await page.waitForFunction(()=>!window.__physioDebug.preview.active);
     assert.equal(await page.locator('[data-run]').isVisible(),true,'wide layout is restored after resize during preview');
     assert.equal(await page.locator('canvas').isVisible(),true);

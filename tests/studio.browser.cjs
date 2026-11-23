@@ -28,12 +28,13 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
       const app=window.__physioDebug,v=app.viewport3d;let skinned=0;v.getPlugin('physio-scene').mannequin.traverse(o=>{if(o.isSkinnedMesh)skinned++});
       return {viewport:v.id,plugins:v.listPlugins(),skinned,canvas:v.canvas.tagName,props:app.session.snapshot().props.length};
     });
-    assert.equal(initial.viewport,'viewport3d');assert.equal(initial.canvas,'CANVAS');assert.equal(initial.skinned,1);assert.equal(initial.props,3);
+    assert.equal(initial.viewport,'viewport3d');assert.equal(initial.canvas,'CANVAS');assert.equal(initial.skinned,1);assert.equal(initial.props,0);
     assert(initial.plugins.some(p=>p.id==='physio-scene'&&p.active));
     console.log('PASS built-in viewport3d, real mannequin and registered scene plugin');
 
     // View mode never steals game keys. Wait for a sleeping ball, launch the
     // actual project preview, then collide using real keys and the live RAF.
+    await page.evaluate(()=>{const s=__physioDebug.session,id=s.addProp('sphere'),b=s.getEntries().find(x=>x.id===id).entry.body;b.position.set(.92,.24,.24);b.velocity.setZero();b.wakeUp();});
     await page.waitForFunction(()=>window.__physioDebug.session.getEntries().find(x=>x.id==='ball-1')?.entry.body.sleepState===2,null,{timeout:60000});
     const before=await page.evaluate(()=>window.__physioDebug.session.snapshot());
     await page.locator('canvas').focus();await page.keyboard.down('a');await page.waitForTimeout(500);await page.keyboard.up('a');
@@ -66,13 +67,13 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
 
     await page.locator('[data-section-filter="objects"]').click();
     await page.locator('[data-add="box"]').click();
-    await page.waitForFunction(()=>window.__physioDebug.session.snapshot().props.length===4);
+    await page.waitForFunction(()=>window.__physioDebug.session.snapshot().props.length===1);
     let selected=await page.evaluate(()=>window.__physioDebug.session.snapshot().selected);assert.equal(selected.type,'box');
     await page.locator('[data-mass]').fill('5.5');await page.locator('[data-mass]').press('Tab');
     await page.waitForFunction(()=>window.__physioDebug.session.snapshot().selected?.mass===5.5);
     await page.locator('[data-impulse]').click();
     assert((await page.evaluate(()=>window.__physioDebug.session.snapshot().selected.speed))>.1);
-    await page.locator('[data-remove]').click();assert.equal(await page.evaluate(()=>window.__physioDebug.session.snapshot().props.length),3);
+    await page.locator('[data-remove]').click();assert.equal(await page.evaluate(()=>window.__physioDebug.session.snapshot().props.length),0);
     await page.locator('[data-section-filter="environment"]').click();
     await page.locator('[data-gravity]').focus();await page.keyboard.press('Home');
     await page.waitForFunction(()=>window.__physioDebug.session.snapshot().gravity===-25);
@@ -82,32 +83,21 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
     assert.equal(await page.evaluate(()=>window.__physioDebug.session.snapshot().gravity),-9.81);
     console.log('PASS object creation, selection, mass, impulse, removal and environment controls');
 
-    await page.locator('[data-display="grid"]').click();
-    assert.equal(await page.evaluate(()=>window.__physioDebug.viewport3d.getPlugin('physio-scene').grid.visible),false);
-    await page.locator('[data-display="grid"]').click();
-    await page.locator('[data-display="collider"]').click();
-    assert.equal(await page.evaluate(()=>window.__physioDebug.viewport3d.scene.getObjectByName('PhysioActorCollider').visible),true);
-    await page.locator('[data-display="collider"]').click();
-    await page.locator('[data-display="character"]').click();
-    assert.equal(await page.evaluate(()=>window.__physioDebug.viewport3d.getPlugin('physio-scene').mannequin.visible),false);
-    await page.locator('[data-display="character"]').click();
-    console.log('PASS display toggles update actual 3D objects');
-
-    // Notices are available inside the standalone file, and the native dialog
-    // can be closed, reopened and removed as part of the display scope lifecycle.
-    await page.locator('.display-help summary').click();
-    await page.locator('[data-show-licenses]').click();
-    assert.equal(await page.locator('dialog').isVisible(),true);
-    const notices=await page.locator('dialog pre').textContent();
-    assert(notices.includes('noncommercial')&&notices.includes('Cannon ES'));
-    await page.locator('dialog button').click();
-    assert.equal(await page.locator('dialog').isVisible(),false);
-    await page.locator('[data-show-licenses]').click();
-    assert.equal(await page.locator('dialog').isVisible(),true);
-    await page.keyboard.press('Escape');
-    assert.equal(await page.locator('dialog').isVisible(),false);
-    await page.locator('.display-help summary').click();
+    await page.locator('[data-v3d-graphics-toggle]').click();
+    for(const [id,selector] of [['floor-grid','grid'],['collider','collider'],['object','object']]){
+      const control=page.locator(`[data-v3d-display-control="${id}"]`),was=await control.isChecked();
+      await control.setChecked(!was);
+      const visible=await page.evaluate(selector=>selector==='grid'?__physioDebug.environment.grid.visible:selector==='collider'?__physioDebug.viewport3d.scene.getObjectByName('PhysioActorCollider').visible:__physioDebug.viewport3d.getPlugin('physio-scene').controlledObject.visible,selector);
+      assert.equal(visible,!was);await control.setChecked(was);
+    }
+    await page.locator('[data-v3d-graphics-toggle]').click();
+    console.log('PASS viewport Display toggles update actual 3D objects');
+    await page.getByRole('button',{name:'Справка',exact:true}).click();await page.getByRole('button',{name:'Лицензии и ограничения',exact:true}).click();
+    assert.equal(await page.locator('dialog').isVisible(),true);const notices=await page.locator('dialog pre').textContent();assert(notices.includes('noncommercial')&&notices.includes('Cannon ES'));
+    await page.locator('dialog button').click();assert.equal(await page.locator('dialog').isVisible(),false);
+    await page.getByRole('button',{name:'Справка',exact:true}).click();await page.getByRole('button',{name:'Лицензии и ограничения',exact:true}).click();await page.keyboard.press('Escape');assert.equal(await page.locator('dialog').isVisible(),false);
     console.log('PASS embedded third-party notices, dialog close and reopen');
+    await page.evaluate(()=>{const s=__physioDebug.session,id=s.addProp('sphere'),b=s.getEntries().find(x=>x.id===id).entry.body;b.position.set(.92,.24,.24);b.velocity.setZero();b.wakeUp();});
 
     // Pick the real object in the canvas, drag it with the pointer and release.
     await page.waitForTimeout(600);
@@ -156,11 +146,12 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
     console.log('PASS scope deactivation/reactivation, full disposal and clean reboot');
 
     await page.setViewportSize({width:390,height:844});
-    await page.locator('.lm-TabBar-tab').filter({hasText:'Отображение'}).click();
-    assert.equal(await page.locator('[data-display="grid"]').isVisible(),true);
+    await page.waitForTimeout(500);
+    await page.locator('[data-v3d-graphics-toggle]').click();
+    await page.locator('[data-v3d-display-control="floor-grid"]').waitFor({state:'visible',timeout:15000});
+    await page.locator('[data-v3d-graphics-toggle]').click();
     await page.locator('.lm-TabBar-tab').filter({hasText:'Физика'}).click();
     assert.equal(await page.locator('[data-run]').isVisible(),true);
-    await page.locator('.lm-TabBar-tab').filter({hasText:'3D Просмотр'}).click();
     assert.equal(await page.locator('canvas').isVisible(),true);
     if(process.env.PHYSIO_SCREENSHOT)await page.screenshot({path:process.env.PHYSIO_SCREENSHOT});
     assert.deepEqual(errors,[],`Browser errors: ${JSON.stringify(errors)}`);

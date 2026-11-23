@@ -1,5 +1,6 @@
 import {createCapsuleMannequin} from 'character-mannequin';
-import {bindCharacterInput} from '../../../api/control.js';
+import {bindCharacterInput} from '../../../api/engine.js';
+import {makePropVisual} from '../../../api/studio.js';
 import {createModelPoseRig,MocapLocomotionAnimator} from '../../app/engine/animation/index.js';
 
 function disposeTree(root) {
@@ -17,37 +18,27 @@ export function createPhysioScenePlugin({inputRoot=null,inputEngine=null,isInput
     const {THREE,scene,camera,canvas}=viewport,session=apis.physio,display=apis.display;
     const world=new THREE.Group();world.name='PhysioStudioScene';scene.add(world);
     const rendered=new Map();let selection=null,selectedId=null,input=null,offDisplay=()=>{},activePointer=null,body=null;
-    let head=null,neck=null,eyes=[],originalHeadScale=null,cachedEyeLocal=null,disposed=false;
+    let head=null,neck=null,eyes=[],originalHeadScale=null,cachedEyeLocal=null,disposed=false,playerMesh=null,playerCollider=null,playerMeshType=null,objectVisible=true,firstPerson=false;
     defer(()=>{
       if(disposed)return;disposed=true;
       cancelGrab();setFirstPerson(false);
+      if(!viewport.disposed && viewport.activeObject && [...rendered.values()].some(record=>record.mesh===viewport.activeObject))viewport.setActiveObject(null);
       input?.dispose();offDisplay();selection?.removeFromParent();
       if(selection)disposeTree(selection);
       for(const record of rendered.values()) {record.mesh.removeFromParent();disposeTree(record.mesh);if(record.rope){record.rope.removeFromParent();disposeTree(record.rope);}}
+      if(playerMesh){playerMesh.removeFromParent();disposeTree(playerMesh);playerMesh=null;}
+      if(playerCollider){playerCollider.removeFromParent();disposeTree(playerCollider);playerCollider=null;}
       rendered.clear();world.removeFromParent();disposeTree(world);body?.skeleton?.dispose();
     });
     camera.position.set(2.5,2.35,4.8);camera.lookAt(0,.92,0);
     world.add(new THREE.HemisphereLight(0xfaf7e4,0x5d5b40,2.05));
     const key=new THREE.DirectionalLight(0xfff6dd,2.4);key.position.set(3,6,5);world.add(key);
     const fill=new THREE.DirectionalLight(0xd1dcdb,1.15);fill.position.set(-4,2,-3);world.add(fill);
-    const floor=new THREE.Mesh(new THREE.CircleGeometry(3.55,64),new THREE.MeshStandardMaterial({color:0x66654c,roughness:1,transparent:true,opacity:.20,depthWrite:false}));
-    floor.rotation.x=-Math.PI/2;floor.position.y=-.008;world.add(floor);
-    const grid=new THREE.GridHelper(6.5,26,0xaaa78a,0x777761);grid.position.y=.002;
-    for(const material of Array.isArray(grid.material)?grid.material:[grid.material]){material.transparent=true;material.opacity=.24;material.depthWrite=false;}world.add(grid);
-    // The compact editor pedestal is intentionally small. Extend its visual
-    // floor during play so a level first-person view is not an empty horizon.
-    // This is visual only: Physio still owns the actual infinite floor.
-    const playFloor=new THREE.Mesh(new THREE.PlaneGeometry(160,160),new THREE.MeshStandardMaterial({color:0x454638,roughness:1,transparent:true,opacity:.58,depthWrite:false}));
-    playFloor.rotation.x=-Math.PI/2;playFloor.position.y=-.016;playFloor.visible=false;world.add(playFloor);
-    // Anti-aliased grid fades with distance rather than aliasing at the horizon.
-    const playGrid=new THREE.Mesh(new THREE.PlaneGeometry(160,160),new THREE.ShaderMaterial({transparent:true,depthWrite:false,
-      vertexShader:'varying vec3 vWorld; void main(){ vWorld=(modelMatrix*vec4(position,1.0)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.0); }',
-      fragmentShader:'varying vec3 vWorld; void main(){ vec2 p=vWorld.xz*2.0; vec2 g=abs(fract(p-0.5)-0.5)/max(fwidth(p),vec2(0.0001)); float line=1.0-min(min(g.x,g.y),1.0); float fade=1.0-smoothstep(3.0,11.0,distance(cameraPosition.xz,vWorld.xz)); gl_FragColor=vec4(0.58,0.59,0.48,line*fade*0.27); }'}));
-    playGrid.rotation.x=-Math.PI/2;playGrid.position.y=-.006;playGrid.visible=false;world.add(playGrid);
-    let gameplayVisible=false,gridVisible=display.snapshot().gridVisible,animationGait=display.snapshot().animationGait;
-    function setGameplay(value){gameplayVisible=!!value;playFloor.visible=gameplayVisible;playGrid.visible=gameplayVisible&&gridVisible;}
+    let animationGait=display.snapshot().animationGait;
+    // The viewport environment owns the floor. Gameplay must never create a second grid.
+    function setGameplay(){}
     const actor=new THREE.Group();actor.name='PhysioMannequin';world.add(actor);
-    body=createCapsuleMannequin({THREE}).build();body.mesh.frustumCulled=false;
+    body=createCapsuleMannequin({THREE,palette:{porcelain:'#e5e3cf',secondary:'#a6a88c',joint:'#4f5141',accent:'#c3c397',face:'#28291e'}}).build();body.mesh.frustumCulled=false;
     const box=new THREE.Box3().setFromObject(body.group),size=box.getSize(new THREE.Vector3());
     const scale=1.75/size.y,baseY=-box.min.y*scale;body.group.scale.setScalar(scale);body.group.position.y=baseY;actor.add(body.group);
     actor.updateMatrixWorld(true);
@@ -57,6 +48,8 @@ export function createPhysioScenePlugin({inputRoot=null,inputEngine=null,isInput
     head=body.group.getObjectByName('Head');neck=body.group.getObjectByName('neck');
     eyes=['Eye_L','Eye_R'].map(name=>body.group.getObjectByName(name)).filter(Boolean);
     function setFirstPerson(enabled){
+      firstPerson=!!enabled;if(playerMesh)playerMesh.visible=objectVisible&&!firstPerson;
+      if(session.snapshot().playerModel!=='capsule')return true;
       if(!head)return false;
       if(enabled&&!originalHeadScale){
         actor.updateMatrixWorld(true);
@@ -72,6 +65,7 @@ export function createPhysioScenePlugin({inputRoot=null,inputEngine=null,isInput
       return !!originalHeadScale;
     }
     function cameraAnchors(){
+      if(session.snapshot().playerModel!=='capsule')return {};
       actor.updateMatrixWorld(true);
       const neckPoint=neck?.getWorldPosition(new THREE.Vector3())??null;
       let eyePoint=null;
@@ -93,12 +87,12 @@ export function createPhysioScenePlugin({inputRoot=null,inputEngine=null,isInput
     function makeRecord(id,entry){
       let geometry,material;
       if(entry.type==='sphere'){
-        geometry=new THREE.SphereGeometry(entry.radiusM,32,20);material=new THREE.MeshStandardMaterial({color:0xb7a36f,roughness:.52,metalness:.08});
+        geometry=new THREE.SphereGeometry(entry.radiusM,32,20);material=new THREE.MeshStandardMaterial({color:entry.spec.color??0xb7a36f,roughness:.52,metalness:.08});
       } else if(entry.type==='box'){
-        geometry=new THREE.BoxGeometry(...entry.halfExtentsM.map(v=>v*2));material=new THREE.MeshStandardMaterial({color:0xa9ada1,roughness:.76,metalness:.04});
+        geometry=new THREE.BoxGeometry(...entry.halfExtentsM.map(v=>v*2));material=new THREE.MeshStandardMaterial({color:entry.spec.color??0xa9ada1,roughness:.76,metalness:.04});
       } else {
         geometry=new THREE.CapsuleGeometry(entry.radiusM,Math.max(.01,entry.heightM-2*entry.radiusM),6,18);
-        material=new THREE.MeshStandardMaterial({color:0x867f64,roughness:.72,metalness:.08});
+        material=new THREE.MeshStandardMaterial({color:entry.spec.color??0x867f64,roughness:.72,metalness:.08});
       }
       const mesh=new THREE.Mesh(geometry,material);mesh.userData.physioId=id;world.add(mesh);
       let rope=null;
@@ -120,6 +114,14 @@ export function createPhysioScenePlugin({inputRoot=null,inputEngine=null,isInput
     }
     function sync(dt=0){
       reconcile();const snapshot=session.snapshot(),state=snapshot.actor;
+      if(snapshot.playerModel!==playerMeshType){
+        if(playerMesh){playerMesh.removeFromParent();disposeTree(playerMesh);playerMesh=null;}
+        if(playerCollider){playerCollider.removeFromParent();disposeTree(playerCollider);playerCollider=null;}
+        playerMeshType=snapshot.playerModel;
+        if(playerMeshType!=='capsule'){playerMesh=makePropVisual(playerMeshType,.32,{box:0xa6a48c,sphere:0xc1b994});playerMesh.name=playerMeshType==='box'?'Куб':'Сфера';world.add(playerMesh);playerCollider=new THREE.LineSegments(new THREE.WireframeGeometry(playerMesh.geometry),new THREE.LineBasicMaterial({color:0xd5c773,transparent:true,opacity:.58,depthWrite:false}));playerCollider.visible=display.snapshot().colliderVisible;world.add(playerCollider);}
+        body.group.visible=objectVisible&&playerMeshType==='capsule';collider.visible=display.snapshot().colliderVisible&&playerMeshType==='capsule';if(playerMesh)playerMesh.visible=objectVisible&&!firstPerson;
+      }
+      if(playerMesh&&session.playerProp){const p=session.playerProp.body.position,q=session.playerProp.body.quaternion;playerMesh.position.set(p.x,p.y,p.z);playerMesh.quaternion.set(q.x,q.y,q.z,q.w);if(playerCollider){playerCollider.position.copy(playerMesh.position);playerCollider.quaternion.copy(playerMesh.quaternion);}}
       actor.position.set(...state.position);actor.rotation.y=state.rotationY;
       shadow.position.x=state.position[0];shadow.position.z=state.position[2];shadow.material.opacity=.19*Math.max(.2,1-state.position[1]*.45);
       const keys=session.controller.keys;
@@ -136,8 +138,9 @@ export function createPhysioScenePlugin({inputRoot=null,inputEngine=null,isInput
       if(snapshot.selectedId!==selectedId || (snapshot.selectedId&&!selection))updateSelection(snapshot.selectedId);
       selection?.update();actor.updateMatrixWorld(true);
       for(const {mesh} of rendered.values())mesh.updateWorldMatrix(true,false);
+      viewport.setActiveObject(rendered.get(snapshot.selectedId)?.mesh ?? null);
     }
-    offDisplay=display.subscribe(state=>{gridVisible=state.gridVisible;animationGait=state.animationGait;grid.visible=gridVisible;floor.visible=gridVisible;playGrid.visible=gameplayVisible&&gridVisible;collider.visible=state.colliderVisible;body.group.visible=state.characterVisible;});
+    offDisplay=display.subscribe(state=>{animationGait=state.animationGait;objectVisible=state.characterVisible;collider.visible=state.colliderVisible&&session.snapshot().playerModel==='capsule';if(playerCollider)playerCollider.visible=state.colliderVisible;body.group.visible=objectVisible&&session.snapshot().playerModel==='capsule';if(playerMesh)playerMesh.visible=objectVisible&&!firstPerson;});
     // Keyboard only drives the game while launched. Explicit panel buttons are
     // still usable as editor controls; the preview has its own touch buttons.
     input=bindCharacterInput({engine:inputEngine??session,target:canvas.ownerDocument.defaultView,root:inputRoot??canvas.ownerDocument,
@@ -198,9 +201,9 @@ export function createPhysioScenePlugin({inputRoot=null,inputEngine=null,isInput
     }
     for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,release,{signal});
     sync(0);
-    return {api:Object.freeze({sync,grid,setGameplay,setFirstPerson,cameraAnchors,cancelGrab,clearInput:()=>input?.clear(),
+    return {api:Object.freeze({sync,setGameplay,setFirstPerson,cameraAnchors,cancelGrab,clearInput:()=>input?.clear(),
       get obstacles(){return [...rendered.values()].map(record=>record.mesh);},get grabbing(){return !!activePointer;},
-      get objectCount(){return rendered.size;},get mannequin(){return body.group;},get actor(){return actor;},
+      getObjectById(id){return rendered.get(id)?.mesh??null;},get controlledObject(){return session.snapshot().playerModel==='capsule'?body.group:playerMesh;},get objectCount(){return rendered.size;},get mannequin(){return body.group;},get actor(){return actor;},
       get animation(){return pose.lastState;},get animationRig(){return rig;}})};
   }});
 }

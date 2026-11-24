@@ -60,12 +60,12 @@ export function createScopeExchange({session = null, display = null, hair = null
       const source = {
         snapshot: () => hair.value,
         subscribe: (fn) => hair.subscribe(fn),
-        ...Object.fromEntries(['setEnabled','setShowZones','setZoneColors','setIndependentMotion',
+        ...Object.fromEntries(['setEnabled','setPhysicsEnabled','setShowZones','setZoneColors','setIndependentMotion',
           'setBodyAdhesion','setMirror','selectZone','setPreset','setColor','setPalette',
           'setParam','setZone','resetZones','resetParams','reset','randomize','setStatus']
           .filter(k => typeof hair[k] === 'function').map(k => [k, hair[k].bind(hair)])),
       };
-      return makeChannel(source, identity, ['setEnabled','setShowZones','setZoneColors','setIndependentMotion',
+      return makeChannel(source, identity, ['setEnabled','setPhysicsEnabled','setShowZones','setZoneColors','setIndependentMotion',
         'setBodyAdhesion','setMirror','selectZone','setPreset','setColor','setPalette',
         'setParam','setZone','resetZones','resetParams','reset','randomize','setStatus']);
     })() : null,

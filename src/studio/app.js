@@ -4,8 +4,9 @@ import {createStudio,resolveConfig,serializeConfig,createCustomSelect,syncRangeF
 import {mountScopeNodes,createScopeAvailability,bindScopeDependencies,activateViewport3DScope} from 'framework-preparatorio';
 import {createPhysioSession} from '../../api/engine.js';
 import {createScopeExchange,createDisplayState,mountPhysioObjectSelector,collectObjectStructure,renderObjectStructure,makePhysioObjectPortraits} from '../../api/studio.js';
+import * as evolviaHair from 'fws-evolvia/engine';
 import {createPhysioRegistry,defaultLayouts,layoutMode,placements} from './registry.js';
-import {activateControl,activatePhysics} from './scopes.js';
+import {activateControl,activatePhysics,activateHair} from './scopes.js';
 import {discoverViewportEnvironments} from 'framework-preparatorio/scopes/viewport3d';
 const worldEnvironments=discoverViewportEnvironments({manifests:import.meta.glob('../plugins/worlds/*/manifest.json',{eager:true,import:'default'}),entries:import.meta.glob('../plugins/worlds/*/world.js')});
 import {createPhysioMapAdapter} from '../plugins/worlds/physio-adapter.js';
@@ -91,7 +92,9 @@ function installLayouts(studio){
 /** Build one owned studio instance; all scopes use channels rather than each other's DOM. */
 export async function createStudioApp({mount='#app'}={}) {
   const registry=createPhysioRegistry();
-  const session=createPhysioSession({initialProps:[]}),display=createDisplayState(),exchange=createScopeExchange({session,display});
+  const session=createPhysioSession({initialProps:[]}),display=createDisplayState();
+  const hairState=evolviaHair.createHairState(evolviaHair,{saved:{},preset:'bob',enabled:true,color:'#49382c'});
+  const exchange=createScopeExchange({session,display,hair:hairState});
   const availability=createScopeAvailability(registry.list().map(scope=>scope.id));
   let studio=null,layouts=null,viewportDispose=null,preview=null,offDependencies=()=>{},offAvailability=()=>{},offView=()=>{},offEnvironment=()=>{},fallbackFrame=null,destroyed=false;
   const active=[];
@@ -125,7 +128,7 @@ export async function createStudioApp({mount='#app'}={}) {
     mountScopeNodes(registry,document);layouts=installLayouts(studio);
     offDependencies=bindScopeDependencies(registry.list(),availability,document);
     const scopeContext={exchange,session,availability,studio,licenseNotices};
-    for(const [id,activate] of [['physics',activatePhysics],['control',activateControl]]){
+    for(const [id,activate] of [['physics',activatePhysics],['control',activateControl],['hair',activateHair]]){
       const scope=registry.get(id),node=studio.root.querySelector(scope.selector);
       if(!node)throw new Error(`Не найден корень области ${id}`);
       const release=activate({...scopeContext,node,scope});if(typeof release!=='function')throw new Error(`Область ${id} не освободила ресурсы`);active.push(release);
@@ -159,7 +162,7 @@ export async function createStudioApp({mount='#app'}={}) {
     const environmentOptions={studioColors:{background:0x323326,pedestal:0x66654c,grid:{major:0xd4d2b8,minor:0x959780}},getGridFocus:()=>session.snapshot().actor.position,gridVisible:display.snapshot().gridVisible,environments:worldEnvironments,createContext:createPhysioMapAdapter(session),afterMount:ctx=>ctx.commitPhysics?.()};
     try {
       viewportDispose=activateViewport3DScope({node,viewport3d:{THREE,
-        options:{scopes:registry.list().map(s=>s.id),apis:{physio:session,display},ignoreZeroSize:true,
+        options:{scopes:registry.list().map(s=>s.id),apis:{physio:session,display,hair:hairState},ignoreZeroSize:true,
           cameraOptions:{kind:'perspective',args:[35,1,.05,100]},rendererOptions:{antialias:true,alpha:true,powerPreference:'high-performance'},
           retryWithoutAntialias:true,maxPixelRatio:1.5,
           configure({renderer}){renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;}},

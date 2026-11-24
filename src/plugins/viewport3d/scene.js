@@ -2,6 +2,8 @@ import {createCapsuleMannequin} from 'character-mannequin';
 import {bindCharacterInput} from '../../../api/engine.js';
 import {makePropVisual} from '../../../api/studio.js';
 import {createModelPoseRig,MocapLocomotionAnimator} from '../../app/engine/animation/index.js';
+import * as evolviaHair from 'fws-evolvia/engine';
+import {createPhysioHair} from '../../app/engine/evolvia/physio-hair.js';
 
 function disposeTree(root) {
   const geometries=new Set(),materials=new Set();
@@ -14,14 +16,17 @@ function disposeTree(root) {
 
 /** Framework viewport3d plugin: it owns and tears down all scene resources. */
 export function createPhysioScenePlugin({inputRoot=null,inputEngine=null,isInputEnabled=()=>false,isControlling=()=>false}={}) {
-  return Object.freeze({id:'physio-scene',requires:{scopes:['physics'],apis:['physio','display']},activate({viewport,apis,signal,defer}){
+  return Object.freeze({id:'physio-scene',requires:{scopes:['physics'],apis:['physio','display','hair']},activate({viewport,apis,signal,defer}){
     const {THREE,scene,camera,canvas}=viewport,session=apis.physio,display=apis.display;
+    hairState=apis.hair;
     const world=new THREE.Group();world.name='PhysioStudioScene';scene.add(world);
     const rendered=new Map();let selection=null,selectedId=null,input=null,offDisplay=()=>{},activePointer=null,body=null;
     let head=null,neck=null,eyes=[],originalHeadScale=null,cachedEyeLocal=null,disposed=false,playerMesh=null,playerCollider=null,playerMeshType=null,objectVisible=true,firstPerson=false;
+    let hairState=null,hairAttachment=null;
     defer(()=>{
       if(disposed)return;disposed=true;
       cancelGrab();setFirstPerson(false);
+      hairAttachment?.dispose();hairAttachment=null;
       if(!viewport.disposed && viewport.activeObject && [...rendered.values()].some(record=>record.mesh===viewport.activeObject))viewport.setActiveObject(null);
       input?.dispose();offDisplay();selection?.removeFromParent();
       if(selection)disposeTree(selection);
@@ -45,6 +50,16 @@ export function createPhysioScenePlugin({inputRoot=null,inputEngine=null,isInput
     const rig=createModelPoseRig(actor);
     if(!rig)throw new Error('Не найдены кости манекена для mocap');
     const pose=new MocapLocomotionAnimator({root:actor,rig,groundAt:()=>0});
+    // Evolvia hair on the capsule mannequin. The state store is Evolvia's own
+    // createHairState; the studio can drive it via Evolvia's scope exchange.
+    try {
+      if(!hairState)hairState=evolviaHair.createHairState(evolviaHair,{saved:{},preset:'bob',enabled:true,color:'#49382c'});
+      hairAttachment=createPhysioHair({root:body.group,renderer:viewport.renderer,hair:hairState,catalog:evolviaHair});
+      hairAttachment.attach(body.group);
+    } catch(error) {
+      console.warn('Physio: Evolvia hair unavailable:',error);
+      hairAttachment=null;
+    }
     head=body.group.getObjectByName('Head');neck=body.group.getObjectByName('neck');
     eyes=['Eye_L','Eye_R'].map(name=>body.group.getObjectByName(name)).filter(Boolean);
     function setFirstPerson(enabled){
@@ -130,6 +145,7 @@ export function createPhysioScenePlugin({inputRoot=null,inputEngine=null,isInput
       pose.update(dt,session.controller.physics.state,{crouching:state.crouching,prone:state.prone,
         running:keys.has('ShiftLeft')||keys.has('ShiftRight'),forcedGait:animationGait==='auto'?null:animationGait,
         cameraCoupled:session.controller.cameraCoupled,backwardInput:back&&!forward});
+      hairAttachment?.update(dt,playerMeshType==='capsule'&&objectVisible);
       for(const {entry,mesh,rope} of rendered.values()){
         const p=entry.body.position,q=entry.body.quaternion;mesh.position.set(p.x,p.y,p.z);mesh.quaternion.set(q.x,q.y,q.z,q.w);
         if(rope&&entry.anchorPosM){const anchor=entry.anchorPosM;const top=new THREE.Vector3(0,entry.heightM/2,0).applyQuaternion(mesh.quaternion).add(mesh.position);

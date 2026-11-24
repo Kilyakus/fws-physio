@@ -86,6 +86,24 @@ const physicsTemplate=`<section class="section-workspace" data-physics-scope>
  </div>
 </section>`;
 
+const hairTemplate=`<section class="section-workspace" data-hair-scope>
+ <div class="section-scroll"><div class="section-filter-bar"><span>ВОЛОСЫ</span><strong>Evolvia</strong></div>
+  <section class="tool-section"><div class="eyebrow">ПРИЧЁСКА / EVOLVIA</div><div class="heading-row"><h2>Волосы</h2><span class="pill" data-hair-status>ГОТОВО</span></div>
+   <p class="section-description">Процедурные волосы на капсульном манекене. Физика пружин и гравитационные направляющие работают в реальном времени.</p>
+   <label class="animation-select"><span>Причёска</span><select data-hair-preset aria-label="Причёска"></select></label>
+   <label class="animation-select"><span>Цвет</span><select data-hair-palette aria-label="Цвет волос"></select></label>
+   <label class="range-field"><span>Длина <output data-hair-length-value>100%</output></span><input type="range" min="0" max="1.5" step="0.02" value="1" data-hair-length></label>
+   <label class="range-field"><span>Густота <output data-hair-density-value>100%</output></span><input type="range" min="0" max="1" step="0.02" value="1" data-hair-density></label>
+   <label class="range-field"><span>Жёсткость <output data-hair-stiffness-value>50%</output></span><input type="range" min="0" max="1" step="0.02" value="0.5" data-hair-stiffness></label>
+   <label class="range-field"><span>Свисание <output data-hair-gravity-value>85%</output></span><input type="range" min="0" max="1.2" step="0.02" value="0.85" data-hair-gravity></label>
+   <label class="range-field"><span>Ветер <output data-hair-wind-value>0%</output></span><input type="range" min="0" max="1" step="0.05" value="0" data-hair-wind></label>
+   <div class="button-row"><button type="button" class="button button-light" data-hair-toggle aria-pressed="true">Волосы: вкл</button>
+   <button type="button" class="button button-light" data-hair-random>Случайно</button></div>
+   <p class="field-note" data-hair-message>Волосы собираются в фоне; кэш хранится в IndexedDB.</p>
+  </section>
+ </div>
+</section>`;
+
 const controlTemplate=`<section class="section-workspace" data-control-scope>
  <div class="section-rail control-rail" aria-hidden="true"><span class="rail-button active">${icons.motion}</span></div>
  <div class="section-scroll control-scroll"><div class="section-filter-bar"><span>УПРАВЛЕНИЕ</span><strong>Персонаж</strong></div>
@@ -119,6 +137,8 @@ export function createPhysioRegistry() {
     iconPath:'M8 1.6a6.4 6.4 0 1 0 0 12.8A6.4 6.4 0 0 0 8 1.6z M8 4v4l2.5 1.5',template:physicsTemplate}));
   registry.register(Object.freeze({id:'control',areaId:'control',label:'Управление',hint:'Персонаж / движение',selector:'[data-control-scope]',hideable:true,
     iconPath:'M8 1.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M8 5.5v4.2 M4 8l4-2 4 2 M8 9.7 5 14 M8 9.7 11 14',template:controlTemplate}));
+  registry.register(Object.freeze({id:'hair',areaId:'hair',label:'Волосы',hint:'Evolvia / причёска',selector:'[data-hair-scope]',hideable:true,
+    iconPath:'M12 2c-4 0-7 3-7 7 0 2 1 4 2 5l-1 6c0 1 1 2 2 2h8c1 0 2-1 2-2l-1-6c1-1 2-3 2-5 0-4-3-7-7-7z',template:hairTemplate}));
   registry.register(Object.freeze({id:'structure',areaId:'structure',label:'Структура',hint:'Структура объекта',selector:'.ai-structure',hideable:true,iconPath:PHYSIO_STRUCTURE_ICON_PATH,template:PHYSIO_STRUCTURE_PANEL}));
   return registry;
 }
@@ -130,4 +150,4 @@ export const defaultLayouts=Object.freeze({
  compact:{type:'split-area',orientation:'vertical',sizes:[.48,.25,.27],children:[tab('viewport'),{type:'tab-area',widgets:['structure'],currentIndex:0},{type:'tab-area',widgets:['physics','control'],currentIndex:0}]},
 });
 export const layoutMode=width=>width<680?'compact':width<1020?'medium':'wide';
-export const placements=Object.freeze({structure:{ref:'viewport',mode:'split-right'},physics:{ref:'structure',mode:'split-bottom'},control:{ref:'physics',mode:'tab-after'}});
+export const placements=Object.freeze({structure:{ref:'viewport',mode:'split-right'},physics:{ref:'structure',mode:'split-bottom'},control:{ref:'physics',mode:'tab-after'},hair:{ref:'control',mode:'tab-after'}});

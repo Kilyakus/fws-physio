@@ -1,5 +1,4 @@
 import {icons} from './registry.js';
-import * as evolviaHair from 'fws-evolvia/engine';
 
 /** Scopes touch only their own root and the explicitly provided channels. */
 export function activateDisplay({node,exchange,licenseNotices}) {
@@ -112,63 +111,4 @@ export function activateControl({node,exchange,session}) {
   const syncEnabled=()=>{const running=simulation.value.running,isProp=session.snapshot().playerModel!=='capsule';for(const button of node.querySelectorAll('[data-move],[data-jump]'))button.disabled=!running;for(const button of node.querySelectorAll('[data-crouch],[data-prone]'))button.disabled=!running||isProp;node.querySelector('[data-animation-gait]').disabled=isProp;const title=node.querySelector('.control-card-heading b');if(title)title.textContent=isProp?(session.snapshot().playerModel==='box'?'Куб':'Сфера'):'Капсульный манекен';};
   const offSim=simulation.subscribe(syncEnabled),offPlayer=session.subscribe(syncEnabled);
   return ()=>{abort.abort();offControl();offSim();offPlayer();offDisplay();};
-}
-
-export function activateHair({node,exchange}) {
-  const hair=exchange.channel('hair');
-  if(!hair)return ()=>{};
-  const abort=new AbortController(),{signal}=abort;
-  const $=s=>node.querySelector(s);
-  const presetSelect=$('[data-hair-preset]'),paletteSelect=$('[data-hair-palette]');
-  if(presetSelect && !presetSelect.options.length) {
-    for(const preset of evolviaHair.HAIR_PRESETS ?? []) {
-      const opt=document.createElement('option');
-      opt.value=preset.id;opt.textContent=preset.label;
-      presetSelect.append(opt);
-    }
-  }
-  if(paletteSelect && !paletteSelect.options.length) {
-    for(const palette of evolviaHair.HAIR_PALETTES ?? []) {
-      const opt=document.createElement('option');
-      opt.value=palette.id;opt.textContent=palette.label;
-      paletteSelect.append(opt);
-    }
-  }
-  presetSelect?.addEventListener('change',event=>hair.setPreset(event.currentTarget.value),{signal});
-  paletteSelect?.addEventListener('change',event=>hair.setPalette(event.currentTarget.value),{signal});
-  const bindRange=(selector,output,key)=> {
-    const input=$(selector),out=$(output);
-    if(!input)return;
-    input.addEventListener('input',event=>{hair.setParam(key,Number(event.currentTarget.value));},{signal});
-  };
-  bindRange('[data-hair-length]','[data-hair-length-value]','length');
-  bindRange('[data-hair-density]','[data-hair-density-value]','density');
-  bindRange('[data-hair-stiffness]','[data-hair-stiffness-value]','stiffness');
-  bindRange('[data-hair-gravity]','[data-hair-gravity-value]','gravity');
-  bindRange('[data-hair-wind]','[data-hair-wind-value]','wind');
-  $('[data-hair-toggle]')?.addEventListener('click',()=>hair.setEnabled(!hair.value.enabled),{signal});
-  $('[data-hair-random]')?.addEventListener('click',()=>hair.randomize(),{signal});
-  const offHair=hair.subscribe(state=>{
-    if(presetSelect && presetSelect.value!==state.preset)presetSelect.value=state.preset;
-    if(paletteSelect && paletteSelect.value!==state.palette)paletteSelect.value=state.palette;
-    const toggle=$('[data-hair-toggle]');
-    if(toggle){toggle.setAttribute('aria-pressed',String(state.enabled));toggle.textContent=state.enabled?'Волосы: вкл':'Волосы: выкл';}
-    const status=$('[data-hair-status]');
-    if(status)status.textContent=state.status?.stage==='ready'?'ГОТОВО':state.status?.stage==='error'?'ОШИБКА':state.status?.stage==='preparing'?'СБОРКА':'—';
-    const msg=$('[data-hair-message]');
-    if(msg && state.status?.message)msg.textContent=state.status.message;
-    const syncRange=(selector,output,key)=>{
-      const input=$(selector),out=$(output);
-      if(!input||!out)return;
-      const v=state.params?.[key];
-      if(Number.isFinite(v) && document.activeElement!==input)input.value=String(v);
-      if(Number.isFinite(v))out.textContent=`${Math.round(v*100)}%`;
-    };
-    syncRange('[data-hair-length]','[data-hair-length-value]','length');
-    syncRange('[data-hair-density]','[data-hair-density-value]','density');
-    syncRange('[data-hair-stiffness]','[data-hair-stiffness-value]','stiffness');
-    syncRange('[data-hair-gravity]','[data-hair-gravity-value]','gravity');
-    syncRange('[data-hair-wind]','[data-hair-wind-value]','wind');
-  });
-  return ()=>{abort.abort();offHair();};
 }

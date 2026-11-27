@@ -376,3 +376,8 @@ Physio или все варианты моделей. Это базовая фи
 
 #### Цвета управляемых PROP и миниатюр
 `makePropVisual(type, radius, {colors})` принимает палитру хоста `{box, sphere}`; без неё сохраняется совместимая палитра `PROP_COLORS`. Physio передаёт `PHYSIO_PROP_COLORS` и в меш, и в `makePhysioObjectPortraits({…, propColors})`, чтобы изображение селектора соответствовало цвету модели. Animio и Morphia задают собственные цвета; материалы и палитра одного хоста не изменяют другие студии.
+
+## Подключение как модуль
+
+Паспорт модуля `physio` для `framework-preparatorio` ≥ 1.4 — `fws-physio/module`; состав и устройство ядра: `docs/CORE.md` каркаса. Не зависит от других модулей. Компонент `physio.session` создаётся из параметра `physio.gravity`.
+

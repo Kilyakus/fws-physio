@@ -22,7 +22,7 @@ export function createDisplayState({gridVisible=true, colliderVisible=false, cha
  * in the host; channels expose frozen projections and a small command list.
  * Disposing an exchange unsubscribes its listeners, not host-owned sources.
  */
-export function createScopeExchange({session = null, display = null, hair = null} = {}) {
+export function createScopeExchange({session = null, display = null} = {}) {
   let disposed=false;
   const unsubscribers=new Set();
   const makeChannel=(source,project,commands)=>{
@@ -54,21 +54,6 @@ export function createScopeExchange({session = null, display = null, hair = null
       ['select','removeSelected','setSelectedMass','impulseSelected']),
     control:makeChannel(session,s=>s.actor,['pressKey','releaseKey','clearKeys','jump','toggleCrouch','toggleProne','resetActor']),
     display:makeChannel(display,identity,['setGridVisible','setColliderVisible','setCharacterVisible','setAnimationGait','resetView']),
-    hair: hair ? (() => {
-      // Evolvia hair state uses `value`/`subscribe`, not `snapshot()`.
-      // Wrap it to the channel contract without importing Evolvia here.
-      const source = {
-        snapshot: () => hair.value,
-        subscribe: (fn) => hair.subscribe(fn),
-        ...Object.fromEntries(['setEnabled','setPhysicsEnabled','setShowZones','setZoneColors','setIndependentMotion',
-          'setBodyAdhesion','setMirror','selectZone','setPreset','setColor','setPalette',
-          'setParam','setZone','resetZones','resetParams','reset','randomize','setStatus']
-          .filter(k => typeof hair[k] === 'function').map(k => [k, hair[k].bind(hair)])),
-      };
-      return makeChannel(source, identity, ['setEnabled','setPhysicsEnabled','setShowZones','setZoneColors','setIndependentMotion',
-        'setBodyAdhesion','setMirror','selectZone','setPreset','setColor','setPalette',
-        'setParam','setZone','resetZones','resetParams','reset','randomize','setStatus']);
-    })() : null,
   });
   return Object.freeze({
     channel(name){return disposed?null:channels[name]??null;},

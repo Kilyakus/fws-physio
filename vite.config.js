@@ -8,6 +8,6 @@ export default defineConfig(({mode})=>({
   plugins:mode==='standalone'?[viteSingleFile()]:[],
   server:{host:'0.0.0.0',port:5177,strictPort:false,allowedHosts:true},
   preview:{host:'0.0.0.0',port:4177,strictPort:false,allowedHosts:true},
-  resolve:{dedupe:['three','uix-preparatorio','framework-preparatorio','cannon-es','fws-evolvia']},
+  resolve:{dedupe:['three','uix-preparatorio','framework-preparatorio','cannon-es']},
   build:{outDir:fileURLToPath(new URL(mode==='standalone'?'./standalone/':'./dist/',import.meta.url)),emptyOutDir:true},
 }));

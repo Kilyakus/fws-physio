@@ -10,4 +10,3 @@ export {createMotionControllerClass} from '../src/app/engine/movement/controller
 export {bindCharacterInput} from '../src/app/engine/movement/input.js';
 export {GAIT,FOOTING} from '../src/app/engine/contracts/locomotion.js';
 export {PropController,createPropController} from '../src/app/engine/prop/prop-controller.js';
-export { createPhysioHair } from '../src/app/engine/evolvia/physio-hair.js';

@@ -1,6 +1,6 @@
 {
   "name": "fws-physio",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "description": "Physio: независимый физический движок, управление персонажами и студия",
   "type": "module",
   "license": "UNLICENSED",
@@ -9,6 +9,7 @@
     "url": "git+https://github.com/Kilyakus/fws-physio.git"
   },
   "exports": {
+    "./module": "./src/module.js",
     ".": "./src/app/engine/physics/index.js",
     "./engine": "./api/engine.js",
     "./cinecam": "./src/app/engine/cinecam/index.js",
@@ -23,9 +24,7 @@
     "./api/studio.js": "./api/studio.js",
     "./api/engine": "./api/engine.js",
     "./api/studio": "./api/studio.js",
-    "./studio/objects.css": "./src/studio/objects/object.css",
-    "./hair": "./src/app/engine/evolvia/physio-hair.js",
-    "./evolvia": "./src/app/engine/evolvia/hair.js"
+    "./studio/objects.css": "./src/studio/objects/object.css"
   },
   "files": [
     "src/",
@@ -46,8 +45,7 @@
     "build:standalone": "vite build --mode standalone"
   },
   "dependencies": {
-    "cannon-es": "0.20.0",
-    "fws-evolvia": "git+https://github.com/Kilyakus/fws-evolvia.git"
+    "cannon-es": "0.20.0"
   },
   "peerDependencies": {
     "three": ">=0.180.0 <0.190.0"

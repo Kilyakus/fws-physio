@@ -1,4 +1,4 @@
-import {createStudioApp} from '../studio/app.js';
+import {createStudioApp} from './studio/app.js';
 
 createStudioApp().catch(error=>{
   console.error('[Physio Studio]',error);

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createPhysioSession} from '../src/app/simulation/session.js';
+import {createPhysioSession} from '../src/app/engine/simulation/session.js';
 import {createMapCollision} from '../src/plugins/worlds/map-collision.js';
 import {createPhysioMapAdapter} from '../src/plugins/worlds/physio-adapter.js';
 

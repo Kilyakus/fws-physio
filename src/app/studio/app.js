@@ -1,17 +1,17 @@
-import {mountSharedGizmoHost,viewportClasses} from '../shared/viewport3d-shell.js';
+import {mountSharedGizmoHost,viewportClasses} from './viewport3d-shell.js';
 import * as THREE from 'three';
 import {createStudio,resolveConfig,serializeConfig,createCustomSelect,syncRangeFill} from 'uix-preparatorio';
 import {mountScopeNodes,createScopeAvailability,bindScopeDependencies,activateViewport3DScope} from 'framework-preparatorio';
-import {createPhysioSession} from '../../api/engine.js';
-import {createScopeExchange,createDisplayState,mountPhysioObjectSelector,collectObjectStructure,renderObjectStructure,makePhysioObjectPortraits} from '../../api/studio.js';
+import {createPhysioSession} from '../../../api/engine.js';
+import {createScopeExchange,createDisplayState,mountPhysioObjectSelector,collectObjectStructure,renderObjectStructure,makePhysioObjectPortraits} from '../../../api/studio.js';
 import {createPhysioRegistry,defaultLayouts,layoutMode,placements} from './registry.js';
 import {activateControl,activatePhysics} from './scopes.js';
 import {discoverViewportEnvironments} from 'framework-preparatorio/scopes/viewport3d';
-const worldEnvironments=discoverViewportEnvironments({manifests:import.meta.glob('../plugins/worlds/*/manifest.json',{eager:true,import:'default'}),entries:import.meta.glob('../plugins/worlds/*/world.js')});
-import {createPhysioMapAdapter} from '../plugins/worlds/physio-adapter.js';
-import {createPhysioScenePlugin} from '../plugins/viewport3d/scene.js';
+const worldEnvironments=discoverViewportEnvironments({manifests:import.meta.glob('../../plugins/worlds/*/manifest.json',{eager:true,import:'default'}),entries:import.meta.glob('../../plugins/worlds/*/world.js')});
+import {createPhysioMapAdapter} from '../../plugins/worlds/physio-adapter.js';
+import {createPhysioScenePlugin} from '../../plugins/viewport3d/scene.js';
 import {CHARACTER_MODE,createStudioPreview} from './preview.js';
-import licenseNotices from '../../THIRD_PARTY_NOTICES.txt?raw';
+import licenseNotices from '../../../THIRD_PARTY_NOTICES.txt?raw';
 
 const STUDIO_ID='fws-physio';
 function panelsFor(registry){return registry.list().map(scope=>({

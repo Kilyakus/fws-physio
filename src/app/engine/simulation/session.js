@@ -1,7 +1,7 @@
-import {createMapCollision} from '../../plugins/worlds/map-collision.js';
-import { PhysioWorld } from '../engine/physics/index.js';
-import { createCharacterController } from '../engine/movement/simple-controller.js';
-import {createPropController} from '../engine/prop/prop-controller.js';
+import {createMapCollision} from '../../../plugins/worlds/map-collision.js';
+import { PhysioWorld } from '../physics/index.js';
+import { createCharacterController } from '../movement/simple-controller.js';
+import {createPropController} from '../prop/prop-controller.js';
 
 const LABELS = Object.freeze({sphere:'Сфера',box:'Куб',pendulumBag:'Груша'});
 export const DEFAULT_STUDIO_PROPS = Object.freeze([

@@ -1,4 +1,4 @@
-import {PHYSIO_STRUCTURE_PANEL,PHYSIO_STRUCTURE_ICON_PATH} from '../../api/studio.js';
+import {PHYSIO_STRUCTURE_PANEL,PHYSIO_STRUCTURE_ICON_PATH} from '../../../api/studio.js';
 import {VIEWPORT3D_STATUS_TEMPLATE} from 'framework-preparatorio/scopes/viewport3d';
 import {createScopeRegistry,createViewport3DScope,VIEWPORT3D_HEADER_TEMPLATE,VIEWPORT3D_TOOLS_TEMPLATE} from 'framework-preparatorio';
 
@@ -124,11 +124,4 @@ export function createPhysioRegistry() {
   return registry;
 }
 
-const tab=id=>({type:'tab-area',widgets:[id],currentIndex:0});
-export const defaultLayouts=Object.freeze({
- wide:{type:'split-area',orientation:'horizontal',sizes:[.65,.35],children:[tab('viewport'),{type:'split-area',orientation:'vertical',sizes:[.38,.62],children:[{type:'tab-area',widgets:['structure'],currentIndex:0},{type:'tab-area',widgets:['physics','control'],currentIndex:0}]}]},
- medium:{type:'split-area',orientation:'horizontal',sizes:[.57,.43],children:[tab('viewport'),{type:'split-area',orientation:'vertical',sizes:[.42,.58],children:[{type:'tab-area',widgets:['structure'],currentIndex:0},{type:'tab-area',widgets:['physics','control'],currentIndex:0}]}]},
- compact:{type:'split-area',orientation:'vertical',sizes:[.48,.25,.27],children:[tab('viewport'),{type:'tab-area',widgets:['structure'],currentIndex:0},{type:'tab-area',widgets:['physics','control'],currentIndex:0}]},
-});
-export const layoutMode=width=>width<680?'compact':width<1020?'medium':'wide';
-export const placements=Object.freeze({structure:{ref:'viewport',mode:'split-right'},physics:{ref:'structure',mode:'split-bottom'},control:{ref:'physics',mode:'tab-after'}});
+export {defaultLayouts,layoutMode,placements} from '../../config/app.js';

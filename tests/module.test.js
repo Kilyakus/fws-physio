@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createApplication, defineModule } from "framework-preparatorio/core";
-import manifest from "../src/module.js";
+import manifest from "../src/config/module.js";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const stub = (id, version = "99.0.0") => defineModule({ id, version });
@@ -12,7 +12,7 @@ test("паспорт модуля корректен и версия совпа�
   const module = defineModule(manifest);
   assert.equal(module.id, "physio");
   assert.equal(module.version, pkg.version);
-  assert.equal(pkg.exports["./module"], "./src/module.js");
+  assert.equal(pkg.exports["./module"], "./src/config/module.js");
 });
 
 test("модуль подключается к приложению вместе с зависимостями", async () => {

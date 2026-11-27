@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createPhysioSession,createCharacterController,PhysioWorld} from '../api/engine.js';
 import {createScopeExchange,createDisplayState} from '../api/studio.js';
 import {bindCharacterInput,createMotionControllerClass} from '../api/engine.js';
-import {resolvePhysioEyePoint} from '../src/studio/preview.js';
+import {resolvePhysioEyePoint} from '../src/app/studio/preview.js';
 
 const advance=(session,seconds)=>{for(let i=0;i<Math.round(seconds*60);i++)session.step(1/60);};
 

@@ -21,7 +21,7 @@
  */
 export default Object.freeze({
   id: 'physio',
-  version: '0.3.3',
+  version: '0.3.4',
   title: 'Physio — физический движок, управление персонажами и студия',
   framework: '>=1.4.0',
   requires: Object.freeze({}),

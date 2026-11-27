@@ -1,6 +1,6 @@
 {
   "name": "fws-physio",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Physio: независимый физический движок, управление персонажами и студия",
   "type": "module",
   "license": "UNLICENSED",

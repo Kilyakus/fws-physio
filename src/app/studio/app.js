@@ -20,7 +20,7 @@ function panelsFor(registry){return registry.list().map(scope=>({
   render(body){const slot=document.createElement('div');slot.dataset.scopeSlot=scope.id;body.append(slot);},
 }));}
 
-/** Responsive Lumino layouts, saved per breakpoint just as in Evolvia. */
+/** Responsive Lumino layouts, saved per breakpoint. */
 function installLayouts(studio){
   let mode=layoutMode(window.innerWidth),restoring=false,previewSnapshot=null;
   const key=name=>`${STUDIO_ID}.panels.${name}.v2`;
@@ -182,7 +182,7 @@ export async function createStudioApp({mount='#app'}={}) {
           const target=viewportDispose?.orbit?.target??new THREE.Vector3(0,.92,0);
           // Apply the camera input and its *visible* reticle state before the
           // same frame's physics/animation. The pose came from CineCam's last
-          // render, as in Morphia, so boom obstruction and zoom hysteresis agree
+          // render, so boom obstruction and zoom hysteresis agree
           // with what the player actually sees.
           if(!preview?.syncControl()){
             const yaw=Math.atan2(viewport.camera.position.x-target.x,viewport.camera.position.z-target.z);

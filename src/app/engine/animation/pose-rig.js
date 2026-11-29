@@ -1,4 +1,4 @@
-// MapPoseRig and humanoid slot mapping adapted from Morphia.
+// MapPoseRig and humanoid slot mapping.
 import * as THREE from "three";
 
 export const CORE_BONES = [

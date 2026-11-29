@@ -1,5 +1,5 @@
 // The seven built-in locomotion clips are the unchanged sampled data files
-// shipped with Morphia. No runtime FBX or network request is required.
+// shipped with the package. No runtime FBX or network request is required.
 import walk from './clips/walk/clip.js';
 import jog from './clips/jog/clip.js';
 import run from './clips/run/clip.js';

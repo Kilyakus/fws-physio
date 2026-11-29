@@ -12,7 +12,13 @@ The root contains only:
 - `src/`, and when needed `runtime/`, `api/`, `tools/`, `tests/`
 - tooling and package files (`package.json`, lock file, bundler config) and `THIRD_PARTY_NOTICES.txt`
 
-Do not add other Markdown files anywhere in the repository. Notes, design explanations and usage guides belong in `docs/INSTRUCTION.md`. Rules about structure belong in this file. If a folder needs an attribution or licence note for vendored assets, use a `.txt` file next to the assets.
+Do not add other Markdown files anywhere in the repository.
+
+Documentation rules:
+
+- `README.md` and `docs/INSTRUCTION.md` describe what the project is and how to use it now. They contain no history, migration notes, comparisons with earlier versions or filler. Changelogs live in version control.
+- A project's documentation never mentions projects that depend on it or that sit above it. It may name only its own dependencies, and only where the reader needs them.
+- Update the docs in the same change that alters behaviour, commands, exports or structure. Notes, design explanations and usage guides belong in `docs/INSTRUCTION.md`. Rules about structure belong in this file. If a folder needs an attribution or licence note for vendored assets, use a `.txt` file next to the assets.
 
 ## 2. Source layout
 
@@ -54,8 +60,8 @@ Rules:
 
 ## 4. Configuration
 
-- `src/config/app.js` is frozen data: orders, defaults, layouts, placements. No functions with side effects, no imports of implementation code.
-- `src/config/module.js` is the module manifest. It default-exports a frozen object and imports nothing heavy at load time. Fields: `id`, `version` (equal to the version in `package.json`), `framework` (semver range), `requires` and `optional` (id → semver range), `params` (defaults), `components` (lazy factories named `<id>.<name>`), and optional `bootstrap` / `dispose`.
+- `src/config/` holds data files. `app.js` is frozen data: orders, defaults, layouts, placements, constants. No functions with side effects, no imports of implementation code. Do not create the folder empty.
+- `src/config/module.js` exists in projects that plug into a host application and is the module manifest. It default-exports a frozen object and imports nothing heavy at load time. Fields: `id`, `version` (equal to the version in `package.json`), `framework` (semver range), `requires` and `optional` (id → semver range), `params` (defaults), `components` (lazy factories named `<id>.<name>`), and optional `bootstrap` / `dispose`.
 - Behaviour is configured by passing params and components to the framework, never by editing the core. The application config is merged in the order: module defaults, application params, per-module entry.
 - Dependencies between modules are declared in `requires`. Modules start in dependency order, cycles and missing dependencies are errors, and a module never reaches into another module's folders.
 - Configuration files contain no secrets. Local overrides stay outside the repository.

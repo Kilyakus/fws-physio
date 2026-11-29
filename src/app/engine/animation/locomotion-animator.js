@@ -32,7 +32,7 @@ export function measureSkinnedLowestPoint(root,{step=16}={}) {
 }
 
 // Neutral arms and the unavailable-in-the-catalog prone/crawl fallback are
-// procedural, as in Morphia; do not label these as captured motion.
+// procedural; do not label these as captured motion.
 function neutralPose(signs){
   const left=signs?.left??1,right=signs?.right??-1;
   return {id:'idle',bones:{leftUpperArm:[0,0,-74*left],rightUpperArm:[0,0,-74*right],
@@ -66,7 +66,7 @@ function blendLegs(a,b,t){
 }
 
 /**
- * Retarget Morphia's actual CMU gait/jump and sampled FBX crouches to a
+ * Retarget the actual CMU gait/jump and sampled FBX crouches to a
  * humanoid PoseRig. Physics remains the sole owner of root position/rotation.
  *
  * update(dt, state, options) reads the Physio LocomotionState (position,
@@ -74,7 +74,7 @@ function blendLegs(a,b,t){
  * prone, running}. The root must be positioned by the caller first. It only
  * writes bone transforms; a supplied ground sampler is in world metres.
  * `forcedGait` may be walk/jog/run/sprint for explicit selection, otherwise
- * the same source clips are blended by physical speed as in Morphia. Hosts
+ * the same source clips are blended by physical speed. Hosts
  * can also supply {cameraCoupled, backwardInput} for its reversed crouch walk.
  */
 export class MocapLocomotionAnimator {
@@ -122,7 +122,7 @@ export class MocapLocomotionAnimator {
       if(moving){
         const data=this.crouchPlayer.data,nominal=data.rootTravel*this.crouchPlayer.legScale/this.crouchPlayer.clip.duration;
         const vx=(state.moveVel.x??0)+(state.vel.x??0),vz=(state.moveVel.z??0)+(state.vel.z??0);
-        // Morphia reverses the sampled crouch cycle for S while aiming and
+        // The sampled crouch cycle is reversed for S while aiming and
         // eases the foot-path direction through sharp momentum changes.
         const reverse=!!cameraCoupled&&!!backwardInput,sign=reverse?-1:1;
         const target=Math.atan2(vx*sign,vz*sign),prior=this.crouchStrideDirection?.angle;

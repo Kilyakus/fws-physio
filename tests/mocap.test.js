@@ -36,7 +36,7 @@ function tick(f,n,options={},speed=0){
 }
 function localQ(f,name){return f.rig.bones.get(name).quaternion.clone();}
 
-await test('seven Morphia sample files are byte-identical to the transferred source inventory',async()=>{
+await test('seven sample files are byte-identical to the transferred source inventory',async()=>{
   assert.equal(MOCAP_ANIMATIONS.length,7);
   for(const [id,sha] of Object.entries(hashes)){
     const content=await readFile(new URL(`../src/app/engine/animation/clips/${id}/clip.js`,import.meta.url));

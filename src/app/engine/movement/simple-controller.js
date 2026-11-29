@@ -8,7 +8,7 @@ const movement = keys => ({
 
 /**
  * A lightweight, renderer-independent character controller built on the same
- * movement bridge used by Morphia. A host owns the root and advances update().
+ * movement bridge used by hosts. A host owns the root and advances update().
  * Rig/animation can listen to its snapshot; no DOM or Three is required.
  */
 export function createCharacterController({root, bounds = null, baseY = 0, speed = 0.6, physicsConfig, emit = () => {}} = {}) {
@@ -105,7 +105,7 @@ export function createCharacterController({root, bounds = null, baseY = 0, speed
         const current=finite(root.rotation.y);
         if(cameraReticleLocked) {
           const diff=angleDelta(yaw+Math.PI,current);
-          // Match Morphia's short handover when the reticle reappears after a
+          // Use a short handover when the reticle reappears after a
           // freely orbiting view; afterwards the body tracks yaw immediately.
           if(cameraFirstPerson) {root.rotation.y=current+diff;reticleTurnBlend=0;}
           else {

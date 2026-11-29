@@ -94,7 +94,7 @@ test('visible reticle sends Physio world aim ray into controller; hidden reticle
   assert.equal(c.cameraAimRay,null);assert.equal(c.cameraCoupled,false);c.dispose();
 });
 
-test('camera reticle, free view and first person use Morphia-compatible body facing',()=>{
+test('camera reticle, free view and first person use host-compatible body facing',()=>{
   const root={position:{x:0,y:0,z:0},rotation:{y:0}};
   const c=createCharacterController({root});
   // Older hosts that only supply yaw retain the velocity-facing controller.

@@ -1,5 +1,5 @@
 /**
- * Controller implementation moved from Morphia to Physio. Scene-specific rig,
+ * Character controller implementation. Scene-specific rig,
  * animation catalog and Three are injected by the host; this module imports
  */
 import { PhysicsBridge } from './mechanics/bridge.js';

@@ -1,6 +1,6 @@
 {
   "name": "fws-physio",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Physio: независимый физический движок, управление персонажами и студия",
   "type": "module",
   "license": "UNLICENSED",
@@ -29,10 +29,11 @@
   "files": [
     "src/",
     "api/",
+    "docs/",
     "vite.config.js",
     "README.md",
-    "THIRD_PARTY_NOTICES.txt",
-    "licenses/"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.txt"
   ],
   "scripts": {
     "dev": "vite --host 0.0.0.0",

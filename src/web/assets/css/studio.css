@@ -1,6 +1,6 @@
 /* Manrope is bundled; see licenses/LICENSE-MANROPE.txt. The dock and viewport
-   are the real Preparatorio components, themed in the same restrained tonal
-   range as Evolvia with an olive-yellow hue. */
+   are the real Preparatorio components, themed in a restrained tonal
+   range with an olive-yellow hue. */
 @font-face{font-family:Manrope;font-style:normal;font-weight:200 800;font-display:swap;src:url('../fonts/manrope-cyrillic-wght-normal.woff2') format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Manrope;font-style:normal;font-weight:200 800;font-display:swap;src:url('../fonts/manrope-latin-wght-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{--v3d-tools-bg:#303228ed;--v3d-tools-border:#212119;--v3d-tool-active-bg:#777b59;--v3d-tool-active-border:#aaa982;--v3d-tool-hover-bg:#68654d;color-scheme:dark;--b-bg:#2b2c22;--b-panel:#323326;--b-panel-2:#3a3a2c;--b-header:#27271c;--b-header-hover:#454437;--b-widget:#434234;--b-widget-hover:#54523f;--b-border:#1b1a11;--b-line:#232217;--b-text:#eeede6;--b-text-dim:#c8c5ba;--b-text-faint:#999685;--b-accent:#c7c292;--b-accent-hover:#dfdcbf;--b-accent-soft:rgba(207,201,149,.22);font-family:Manrope,Arial,sans-serif}

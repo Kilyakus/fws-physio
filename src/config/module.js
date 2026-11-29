@@ -6,8 +6,7 @@
  *
  *   modules: { physio: () => import('fws-physio/module') }
  *
- * Модуль самодостаточен: волосы и внешность персонажей — зона Evolvia/Morphia,
- * физика от них не зависит.
+ * Модуль самодостаточен и не зависит от других игровых модулей.
  *
  * Компоненты:
  *   physio.engine   публичный API движка (`fws-physio/engine`)
@@ -21,7 +20,7 @@
  */
 export default Object.freeze({
   id: 'physio',
-  version: '0.3.4',
+  version: '0.3.5',
   title: 'Physio — физический движок, управление персонажами и студия',
   framework: '>=1.4.0',
   requires: Object.freeze({}),

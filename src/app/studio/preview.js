@@ -10,7 +10,7 @@ const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value;
 const finitePoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z);
 
 /** Prefer Physio's actual eye sockets; fall back to its live neck anchor, then
- * posture-scaled body height. This mirrors Morphia's head/eye anchor policy. */
+ * posture-scaled body height. */
 export function resolvePhysioEyePoint({eye,neck,actor,config}={}) {
   const fp=config?.firstPerson||{};
   const baseY=Number.isFinite(actor?.position?.[1])?actor.position[1]:0;

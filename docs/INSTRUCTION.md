@@ -464,3 +464,21 @@ grounded, crouching, prone, speed }`. Подписчикам снимок отп
 - Клипы `crouch-idle` и `crouch-walk` — сэмплы FBX-анимаций; автор и лицензия не
   установлены, права на распространение проверяйте отдельно.
 - Ограничения действуют и на исходники, и на сборки, включая `standalone/index.html`.
+
+## Kinetica
+
+Используйте ECMAScript-модули. Для новой интеграции:
+
+```js
+import { createChain, createRigForModel } from 'fws-physio/kinetica';
+const chain = createChain({points: [[0,0,0],[0,-0.1,0],[0,-0.2,0]], radius: 0.01});
+chain.setColliders([{a:[0,-0.3,0], b:[0.1,-0.3,0], radius:0.04}]);
+chain.grab(2, [0.08,-0.18,0]);
+chain.advance(1/60);
+const points = chain.positions();
+chain.release();
+```
+
+Координаты в метрах, время в секундах. Вызывайте `advance(dt)` один раз за кадр. Шаг по умолчанию 1/120 с, до 8 подшагов. `setRoot(xyz)` задаёт положение закреплённой точки, `setGravity(xyz)` — ускорение в общей системе координат. Для Z вверх задайте `[0,0,-9.81]`. `grab` принимает индекс подвижной точки, цель и податливость; `reset` возвращает исходные позиции. Коллизии дискретные, между точками цепочки и сферами либо капсулами, без проверки всей поверхности меша. Не запускайте два решателя на одних костях одновременно.
+
+Скелетный режим: `createRigForModel({ THREE, root, enabled:true })` возвращает объект с `rig` либо `null`, если скелет не найден. Вызывайте `rig.step(dt)`. Для совместимости доступны `SpringRig` и `createSpringIkForModel` из `fws-physio/spring-ik`. В контейнере Physio доступна ленивая точка `physio.kinetica`. Для тестов ядра: `node --test tests/kinetica.test.js`.

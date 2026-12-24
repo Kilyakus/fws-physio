@@ -20,7 +20,7 @@
  */
 export default Object.freeze({
   id: 'physio',
-  version: '0.3.5',
+  version: '0.4.0',
   title: 'Physio — физический движок, управление персонажами и студия',
   framework: '>=1.4.0',
   requires: Object.freeze({}),
@@ -29,6 +29,7 @@ export default Object.freeze({
     'physio.engine': () => import('../../api/engine.js'),
     'physio.studio': () => import('../../api/studio.js'),
     'physio.cinecam': () => import('../app/engine/cinecam/index.js'),
+    'physio.kinetica': () => import('../app/engine/kinetica/index.js'),
     'physio.session': {
       inject: {},
       async factory(_deps, container) {

@@ -11,6 +11,7 @@ export const icons=Object.freeze({
   ball:svg('<circle cx="12" cy="12" r="8.5"/><path d="M4 12h16M12 3.5c3.5 3.1 3.5 13.9 0 17M12 3.5c-3.5 3.1-3.5 13.9 0 17"/>'),
   box:svg('<path d="M12 3 3.8 7.5v9L12 21l8.2-4.5v-9zM3.8 7.5 12 12l8.2-4.5M12 12v9"/>'),
   bag:svg('<path d="M12 2v3m-3 0h6m-7 2h8c1.5 0 2.5 1.5 2.5 3v7c0 2.6-2.5 4-6.5 4s-6.5-1.4-6.5-4v-7c0-1.5 1-3 2.5-3zM7 12h10"/>'),
+  lamp:svg('<path d="M8 21V7m0 0h8m0 0v3.5M13 10.5h6l-1.2 3.4h-3.6zM4.5 21h7M13 16.5v2M16 16.5v2M19 16.5v2"/>'),
   sliders:svg('<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/>'),
   motion:svg('<circle cx="12" cy="4" r="2"/><path d="m8 9 3-2 3 2 3 1m-6-2-1 5 4 2 1 5m-5-7-3 3-2 1"/>'),
   hand:svg('<path d="M8 12.5V5.7a1.7 1.7 0 1 1 3.4 0V11m0-.7a1.55 1.55 0 0 1 3.1 0v.9a1.5 1.5 0 0 1 3 0v1a1.45 1.45 0 0 1 2.9.2v2.5c0 3.1-2.2 5.1-5.3 5.1h-2.2c-2 0-3.3-.8-4.5-2.2l-2.7-3a1.5 1.5 0 0 1 2.3-1.9l1.1 1.2"/>'),
@@ -79,10 +80,10 @@ const objectsTemplate=`<section class="section-workspace" data-objects-scope>
     <p class="section-description">Выберите предмет в сцене или в списке.</p>
     <div class="object-list" data-object-list></div>
     <div class="add-label">ДОБАВИТЬ ОБЪЕКТ</div><div class="add-row">
-      <button type="button" data-add="sphere">${icons.ball}<span>Сфера</span></button><button type="button" data-add="box">${icons.box}<span>Куб</span></button><button type="button" data-add="pendulumBag">${icons.bag}<span>Груша</span></button>
+      <button type="button" data-add="sphere">${icons.ball}<span>Сфера</span></button><button type="button" data-add="box">${icons.box}<span>Куб</span></button><button type="button" data-add="pendulumBag">${icons.bag}<span>Груша</span></button><button type="button" data-add="lampPost">${icons.lamp}<span>Фонарь</span></button><button type="button" data-add="character">${icons.person}<span>Персонаж</span></button>
     </div>
     <div class="inspector" data-inspector><div class="inspector-head"><b data-selected-label>Объект не выбран</b><span data-selected-type>ВЫБОР</span></div>
-      <p data-selected-empty>Выберите сферу, куб или грушу для настройки.</p>
+      <p data-selected-empty>Выберите сферу, куб, грушу или персонажа для настройки.</p>
       <div data-selected-settings hidden><label class="mass-row">Масса <span><input data-mass type="number" min="0.1" max="100" step="0.1" inputmode="decimal"> кг</span></label>
         <div class="button-row"><button type="button" class="button button-light" data-impulse>Применить импульс</button><button type="button" class="button button-light danger" data-remove>Удалить</button></div></div>
     </div>

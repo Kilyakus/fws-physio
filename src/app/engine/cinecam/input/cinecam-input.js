@@ -1,8 +1,5 @@
 import { resolveCineCamConfig } from '../config/cinecam-config.js';
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
+import {clamp} from '../../math/scalar.js';
 
 function wrapAnglePi(angle) {
   return Math.atan2(Math.sin(angle), Math.cos(angle));

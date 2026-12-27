@@ -1,4 +1,4 @@
-import {boneGroupColor} from './bone-groups.js';
+import {boneGroupColor} from 'framework-preparatorio/scopes/viewport3d';
 /** Low-level object inspection and tree rendering. No Three copy or solver is
  * imported: the host owns selection, mutations, extension nodes and lifecycle. */
 export const PHYSIO_OBJECT_ICON_PATH='M8 1.6 13.5 4.6v6.8L8 14.4l-5.5-3V4.6z M2.5 4.6 8 7.6l5.5-3 M8 7.6v6.8';

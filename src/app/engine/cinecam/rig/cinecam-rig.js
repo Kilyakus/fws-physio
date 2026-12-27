@@ -1,4 +1,5 @@
 import { resolveCineCamConfig } from '../config/cinecam-config.js';
+import {clamp, clamp01} from '../../math/scalar.js';
 
 // ---------- Переиспользуемая камера от третьего лица ----------------------
 //
@@ -28,14 +29,6 @@ import { resolveCineCamConfig } from '../config/cinecam-config.js';
 //    - упреждение фокуса по направлению движения (movement lead);
 //    - сокрытие штанги за препятствиями: камера быстро «съезжает» внутрь при
 //      блокировке обзора и медленно возвращается обратно, как в играх Rockstar.
-
-function clamp(v, min, max) {
-  return Math.max(min, Math.min(max, v));
-}
-
-function clamp01(v) {
-  return clamp(v, 0, 1);
-}
 
 function smoothstep01(v, lo, hi) {
   const span = hi - lo;

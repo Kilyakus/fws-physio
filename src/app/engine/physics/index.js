@@ -1,8 +1,21 @@
 import * as CANNON from 'cannon-es';
+import {clamp} from '../math/scalar.js';
 
 // Compatible with Rephlexia's ragdoll filters. All coordinates are SI metres.
 export const GROUPS = Object.freeze({ GROUND: 1, RAGDOLL: 2, ACTOR: 2, PROP: 4, PROPS: 4 });
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+/** Character prop collider anatomy, ported from Rephlexia ragdoll _buildRig:
+ * [centerX, centerYfromGround, centerZ, halfX, halfY, halfZ] per body part
+ * for a 1.74 m figure. Shared by the physics body and its debug wireframe. */
+export const CHARACTER_PROP_PARTS = Object.freeze([
+  [0, .96, 0, .145, .09, .095],                                  // pelvis
+  [0, 1.27, 0, .165, .22, .105],                                 // torso
+  [0, 1.62, 0, .105, .12, .11],                                  // head
+  [.115, .69, 0, .06, .21, .06], [-.115, .69, 0, .06, .21, .06], // thighs
+  [.115, .28, 0, .05, .20, .05], [-.115, .28, 0, .05, .20, .05], // shins
+  [.115, .04, .035, .065, .04, .12], [-.115, .04, .035, .065, .04, .12], // feet
+  [.225, 1.29, 0, .045, .14, .045], [-.225, 1.29, 0, .045, .14, .045], // upper arms
+  [.225, 1.01, 0, .04, .14, .04], [-.225, 1.01, 0, .04, .14, .04],   // forearms
+].map(row => Object.freeze(row)));
 const finite = (v, fallback) => Number.isFinite(v) ? v : fallback;
 const positive = (v, fallback) => Number.isFinite(v) && v > 0 ? v : fallback;
 const xyz = (value, fallback = [0, 0, 0]) => {
@@ -152,25 +165,47 @@ export class PhysioWorld {
   createProp(spec = {}) {
     this._assertLive();
     const C = this.C, type = spec.type ?? 'sphere';
-    if (!['sphere', 'box', 'pendulumBag'].includes(type)) throw new TypeError(`Unknown prop type: ${type}`);
-    const position = vec(C, spec.positionM, [0, 0.5, 0]);
-    const radius = positive(spec.radiusM, type === 'pendulumBag' ? 0.22 : 0.18);
-    const height = positive(spec.heightM, 0.88);
+    if (!['sphere', 'box', 'pendulumBag', 'character', 'lampPost'].includes(type)) throw new TypeError(`Unknown prop type: ${type}`);
+    const radius = positive(spec.radiusM, type === 'character' ? 0.28 : type === 'pendulumBag' ? 0.22 : 0.18);
+    const height = positive(spec.heightM, type === 'character' ? 1.75 : type === 'lampPost' ? 3.4 : 0.88);
+    const position = vec(C, spec.positionM, type === 'character' || type === 'lampPost' ? [0, height / 2, 0] : [0, 0.5, 0]);
     const he = xyz(spec.halfExtentsM, [0.18, 0.18, 0.18]).map(v => positive(v, 0.18));
-    const mass = positive(spec.mass, type === 'pendulumBag' ? 16 : 3.5);
-    const damping = type === 'pendulumBag' ? [0.14, 0.35] : type === 'box' ? [0.12, 0.18] : [0.10, 0.14];
+    const mass = type === 'lampPost' ? 0 : positive(spec.mass, type === 'pendulumBag' ? 16 : type === 'character' ? 20 : 3.5);
+    const damping = type === 'pendulumBag' ? [0.14, 0.35] : type === 'character' ? [0.12, 0.22] : type === 'box' ? [0.12, 0.18] : [0.10, 0.14];
     const body = new C.Body({mass, material: this.material,
       linearDamping: clamp(finite(spec.linearDamping, damping[0]), 0, 1),
       angularDamping: clamp(finite(spec.angularDamping, damping[1]), 0, 1),
       collisionFilterGroup: GROUPS.PROP, collisionFilterMask: GROUPS.GROUND | GROUPS.RAGDOLL | GROUPS.PROP});
-    body.addShape(type === 'sphere' ? new C.Sphere(radius) : new C.Box(new C.Vec3(...(type === 'box' ? he : [radius, height / 2, radius]))));
+    // Character: compound collider from the Rephlexia anatomy table
+    // (ragdoll _buildRig): one box per body part — pelvis, torso, head,
+    // thighs, shins, feet, upper arms, forearms — as shapes of this single
+    // rigid body. Table heights are from the ground for a 1.74 m figure;
+    // k rescales the whole set to the requested heightM.
+    if (type === 'sphere') body.addShape(new C.Sphere(radius));
+    else if (type === 'character') {
+      const k = height / 1.74;
+      for (const [x, y, z, hx, hy, hz] of CHARACTER_PROP_PARTS)
+        body.addShape(new C.Box(new C.Vec3(hx * k, hy * k, hz * k)), new C.Vec3(x * k, (y - .87) * k, z * k));
+      body.updateMassProperties();
+      body.aabbNeedsUpdate = true;
+    }
+    else if (type === 'lampPost') {
+      // Static street lamp (mass 0): pole + base + lamp-head boxes of one
+      // rigid body. Origin is the pole mid-height; head reaches +X.
+      body.addShape(new C.Box(new C.Vec3(.07, height / 2, .07)));
+      body.addShape(new C.Box(new C.Vec3(.16, .12, .16)), new C.Vec3(0, -height / 2 + .12, 0));
+      body.addShape(new C.Box(new C.Vec3(.30, .07, .12)), new C.Vec3(.35, height / 2 - .08, 0));
+      body.updateMassProperties();
+      body.aabbNeedsUpdate = true;
+    }
+    else body.addShape(new C.Box(new C.Vec3(...(type === 'box' ? he : [radius, height / 2, radius]))));
     body.position.copy(position);
     if (spec.velocityM) body.velocity.copy(vec(C, spec.velocityM));
     this.world.addBody(body);
-    const entry = { type, spec, body, radiusM: type === 'sphere' || type === 'pendulumBag' ? radius : undefined,
-      halfHeightM: type === 'box' ? he[1] : type === 'pendulumBag' ? height / 2 : radius,
-      boundRadiusM: type === 'box' ? Math.max(he[0], he[2]) : radius,
-      heightM: type === 'pendulumBag' ? height : undefined,
+    const entry = { type, spec, body, radiusM: type === 'sphere' || type === 'pendulumBag' || type === 'character' ? radius : undefined,
+      halfHeightM: type === 'box' ? he[1] : type === 'pendulumBag' || type === 'character' || type === 'lampPost' ? height / 2 : radius,
+      boundRadiusM: type === 'box' ? Math.max(he[0], he[2]) : type === 'lampPost' ? .45 : radius,
+      heightM: type === 'pendulumBag' || type === 'character' || type === 'lampPost' ? height : undefined,
       halfExtentsM: type === 'box' ? he : undefined,
       buoyant: !!spec.buoyant, boundsM: spec.boundsM ?? null, initialPosM: position.clone(),
       isMapProp: spec.isMapProp !== false, anchorBody: null, anchorPosM: null, constraint: null };
@@ -251,7 +286,10 @@ export class PhysioWorld {
       const walkable = walkableRagdoll && !box.isWall && py + hy <= 0.68 && hy * 2 <= 0.68;
       const b = new C.Body({mass: 0, material: this.material, collisionFilterGroup: GROUPS.GROUND,
         collisionFilterMask: walkable ? GROUPS.PROP : mask});
-      b.addShape(new C.Box(new C.Vec3(hx, hy, hz))); b.position.set(px, py, pz); b.aabbNeedsUpdate = true;
+      b.addShape(new C.Box(new C.Vec3(hx, hy, hz))); b.position.set(px, py, pz);
+      if (Number.isFinite(box.rotationY) && box.rotationY !== 0)
+        b.quaternion.setFromAxisAngle(new C.Vec3(0, 1, 0), box.rotationY);
+      b.aabbNeedsUpdate = true;
       this.world.addBody(b); this.statics.push(b);
     }
     for (const r of ramps || []) {
@@ -282,17 +320,22 @@ export class PhysioWorld {
     // even slow walking wake a sleeping prop without waking it while stationary.
     const body = new C.Body({mass: 0, type: C.Body.KINEMATIC, allowSleep: false, sleepSpeedLimit: 0.001,
       collisionFilterGroup: GROUPS.RAGDOLL, collisionFilterMask: GROUPS.PROP, material: this.material});
-    const span = Math.max(0.001, h - 2 * r);
-    body.addShape(new C.Box(new C.Vec3(r * 0.8, span / 2, r * 0.8)));
-    body.addShape(new C.Sphere(r), new C.Vec3(0, span / 2, 0));
-    body.addShape(new C.Sphere(r), new C.Vec3(0, -span / 2, 0));
+    // Compound proxy from the same Rephlexia anatomy table as the character
+    // prop: one box per body part instead of a single capsule. The host
+    // keeps the body yaw-aligned via moveActor's rotationY.
+    const k = h / 1.74;
+    for (const [x, y, z, hx, hy, hz] of CHARACTER_PROP_PARTS)
+      body.addShape(new C.Box(new C.Vec3(hx * k, hy * k, hz * k)), new C.Vec3(x * k, (y - .87) * k, z * k));
+    body.updateMassProperties();
     const foot = xyz(position); body.position.set(foot[0], foot[1] + h / 2, foot[2]);
     body.aabbNeedsUpdate = true; this.world.addBody(body);
     const actor = {id, body, radius: r, height: h, target: body.position.clone()}; this.actors.set(id, actor); return actor;
   }
-  moveActor(id, position, {teleport = false} = {}) {
+  moveActor(id, position, {teleport = false, rotationY = null} = {}) {
     const actor = this.actors.get(id); if (!actor) return false;
     const [x, y, z] = xyz(position); actor.target.set(x, y + actor.height / 2, z);
+    // Keep compound part boxes aligned with the visible character's facing.
+    if (Number.isFinite(rotationY)) actor.body.quaternion.setFromAxisAngle(new this.C.Vec3(0, 1, 0), rotationY);
     if (teleport) { actor.body.position.copy(actor.target); actor.body.velocity.set(0,0,0); actor.body.aabbNeedsUpdate = true; }
     return true;
   }

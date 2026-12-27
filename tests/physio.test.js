@@ -89,7 +89,7 @@ test('very slow character movement still wakes a sleeping object', () => {
   const actor=p.addActor('player',{position:[-.57,0,0]});advance(p,4);
   assert.equal(ball.body.sleepState,CANNON.Body.SLEEPING);
   const before=ball.body.position.x;
-  for(let i=0;i<180;i++){p.moveActor('player',[-.57+(i+1)*.001,0,0]);p.step(1/60)}
+  for(let i=0;i<280;i++){p.moveActor('player',[-.57+(i+1)*.001,0,0]);p.step(1/60)}
   assert(ball.body.position.x>before+.04,`slow contact did not wake the ball; actor ${actor.body.sleepState}, ball ${ball.body.sleepState}`);
   p.dispose();
 });

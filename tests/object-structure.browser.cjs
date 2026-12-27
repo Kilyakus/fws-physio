@@ -1,25 +1,29 @@
-/* Real Physio: choose the controlled model, not a scene selection; verify the
- * same model is displayed, moved, jumped, hidden and shown in Structure. */
+/* Real Physio (one ecosystem): the capsule is an ordinary character entry;
+ * the combobox morphs the controlled entity's form in place (sphere
+ * replaces capsule at its spot and back). Selecting a scene entity also
+ * possesses it. Verify display, movement, jump, visibility and Structure. */
 const {chromium}=require('playwright');const assert=require('node:assert/strict');const {resolve}=require('node:path');
 (async()=>{let browser;try{
  browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const page=await browser.newPage({viewport:{width:1300,height:820}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(process.env.PHYSIO_URL||`file://${resolve(__dirname,'../standalone/index.html')}?debug`);await page.waitForSelector('[data-app-ready=true]',{timeout:90000});
  const app=()=>window.__physioDebug;
- await page.evaluate(()=>{__physioDebug.session.addProp('box');__physioDebug.session.select(null)});
+ await page.evaluate(()=>{__physioDebug.session.addProp('box');__physioDebug.session.addProp('sphere');__physioDebug.session.select('capsule')});
  const display=page.locator('[data-v3d-display-control=object]');
  const select=page.locator('[data-v3d-object-host] [role=combobox]');assert.equal(await select.locator('img').count(),1,'character portrait in trigger');
  await select.click();const menu=page.locator('.character-select-menu');for(const label of [/Манекен/,/Куб/,/Сфера/]){const option=menu.getByRole('option',{name:label});assert.equal(await option.count(),1);assert.equal(await option.locator('img').count(),1,'actual preview thumbnail');}
  await menu.getByRole('option',{name:/Сфера/}).click();await page.waitForFunction(()=>window.__physioDebug.session.snapshot().playerModel==='sphere');
- let s=await page.evaluate(()=>({model:__physioDebug.session.snapshot().playerModel,selected:__physioDebug.session.snapshot().selectedId,count:__physioDebug.session.snapshot().props.length,body:!!__physioDebug.session.playerProp}));assert.deepEqual(s,{model:'sphere',selected:null,count:1,body:true});
- await page.waitForFunction(()=>__physioDebug.viewport3d.getPlugin('physio-scene').controlledObject?.name==='Сфера');
- await page.locator('.lm-TabBar-tab').filter({hasText:'Структура'}).first().click();await page.waitForFunction(()=>document.querySelector('[data-structure-tree]')?.textContent.includes('Сфера'));assert.match(await page.locator('[data-structure-stats]').textContent(),/сеток: 1/);
+ let s=await page.evaluate(()=>{const x=__physioDebug.session.snapshot();return {model:x.playerModel,selected:x.selectedId,count:x.props.length,body:!!__physioDebug.session.playerProp,controlled:x.controlledId,controlledType:x.props.find(p=>p.id===x.controlledId)?.type,hasCapsule:x.props.some(p=>p.id==='capsule')}});
+ assert.equal(s.model,'sphere');assert.equal(s.count,3);assert.equal(s.body,true);assert.equal(s.controlledType,'sphere');assert.equal(s.hasCapsule,false,'combobox morph replaced the capsule entity in place');assert.equal(s.selected,s.controlled);
+ await page.waitForFunction(()=>{const p=__physioDebug.viewport3d.getPlugin('physio-scene'),x=__physioDebug.session.snapshot();return p.controlledObject&&p.controlledObject===p.getObjectById(x.controlledId)});
+ await page.locator('.lm-TabBar-tab').filter({hasText:'Структура'}).first().click();await page.waitForFunction(()=>document.querySelector('[data-structure-tree]')?.textContent.includes('Сфера'));assert.match(await page.locator('[data-structure-stats]').textContent(),/сеток: \d+/);
  await page.locator('[data-structure-search]').fill('Геометрия');assert.match(await page.locator('[data-structure-tree]').textContent(),/Геометрия/);await page.locator('[data-structure-search]').fill('неизвестно');assert.match(await page.locator('[data-structure-tree]').textContent(),/Ничего не найдено/);await page.locator('[data-structure-search]').fill('');
- // Selecting a scene prop in Physics never changes the object being controlled.
- await page.evaluate(()=>__physioDebug.session.select('box-1'));assert.equal(await page.evaluate(()=>__physioDebug.session.snapshot().playerModel),'sphere');
+ // Unified entities: selecting a possessable scene prop takes control of it.
+ await page.evaluate(()=>__physioDebug.session.select('ball-2'));assert.equal(await page.evaluate(()=>__physioDebug.session.snapshot().playerModel),'sphere');assert.equal(await page.evaluate(()=>__physioDebug.session.snapshot().controlledId),'ball-2');
  await page.locator('[data-v3d-graphics-toggle]').click();await display.uncheck();assert.equal(await page.evaluate(()=>__physioDebug.viewport3d.getPlugin('physio-scene').controlledObject.visible),false);await display.check();assert.equal(await page.evaluate(()=>__physioDebug.viewport3d.getPlugin('physio-scene').controlledObject.visible),true);await page.locator('[data-v3d-graphics-toggle]').click();
  // Actual preview input, live physics step and jump; no fake movement.
  await page.waitForFunction(()=>__physioDebug.session.playerProp.grounded,null,{timeout:30000});const before=await page.evaluate(()=>__physioDebug.session.snapshot().actor.position);await page.locator('[data-preview-start]').click();await page.waitForFunction(()=>__physioDebug.preview.controlling);await page.keyboard.down('KeyW');await page.waitForFunction(p=>{const q=__physioDebug.session.snapshot().actor.position;return Math.hypot(q[0]-p[0],q[2]-p[2])>.15},before,{timeout:30000});await page.keyboard.up('KeyW');await page.waitForFunction(()=>__physioDebug.session.playerProp.grounded,null,{timeout:30000});await page.keyboard.press('Space');await page.waitForFunction(()=>__physioDebug.session.playerProp.body.velocity.y>1,null,{timeout:30000});
- await page.evaluate(()=>__physioDebug.preview.stop({focus:false}));await select.click();await menu.getByRole('option',{name:/Куб/}).click();await page.waitForFunction(()=>__physioDebug.session.snapshot().playerModel==='box'&&__physioDebug.viewport3d.getPlugin('physio-scene').controlledObject?.name==='Куб');
- await select.click();await menu.getByRole('option',{name:/Манекен/}).click();await page.waitForFunction(()=>__physioDebug.session.snapshot().playerModel==='capsule'&&!__physioDebug.session.playerProp);assert.equal(await page.evaluate(()=>__physioDebug.session.snapshot().selectedId),'box-1');
+ await page.evaluate(()=>__physioDebug.preview.stop({focus:false}));await page.evaluate(()=>window.__physioDebug.session.setPlayerModel('box'));
+ await page.waitForFunction(()=>{const x=__physioDebug.session.snapshot(),p=__physioDebug.viewport3d.getPlugin('physio-scene');return x.playerModel==='box'&&x.props.find(q=>q.id===x.controlledId)?.type==='box'&&x.controlledId!=='ball-2'&&p.controlledObject===p.getObjectById(x.controlledId)});
+ await page.evaluate(()=>window.__physioDebug.session.setPlayerModel('capsule'));await page.waitForFunction(()=>__physioDebug.session.snapshot().playerModel==='capsule'&&!__physioDebug.session.playerProp);assert.equal(await page.evaluate(()=>__physioDebug.session.snapshot().selectedId),'capsule');assert.equal(await page.evaluate(()=>__physioDebug.session.snapshot().controlledId),'capsule');
  await page.locator('.lm-TabBar-tab').filter({hasText:'Структура'}).first().click();await page.waitForFunction(()=>document.querySelector('[data-structure-stats]')?.textContent.match(/Костей: [1-9]/));assert.deepEqual(errors,[]);console.log('PASS thumbnails, controlled capsule/sphere/box, scene selection independence, actual movement and jump, display visibility, structure and restoration');
  }finally{await browser?.close()}})().catch(e=>{console.error(e);process.exit(1)});

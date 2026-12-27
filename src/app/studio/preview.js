@@ -1,11 +1,10 @@
 import { CineCam, applyCineCamBodyHeight, resolveCineCamConfig } from 'fws-physio/cinecam';
+import {clamp, wrapAngle} from '../engine/math/scalar.js';
 
 /** Physio contributes the application mode; free view/orbit remain framework built-ins. */
 export const CHARACTER_MODE=Object.freeze({id:'character',label:'Управление',
   description:'Управление персонажем и игровая камера.',tools:['orbit'],defaultTool:'orbit'});
 
-const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
-const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
 const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
 const finitePoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z);
 
@@ -38,6 +37,14 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
   let previousMode='view',wasPaused=false,sprint=0,touchPointer=null;
   const scene=()=>viewport.disposed?null:viewport.getPlugin('physio-scene');
   const available=()=>!disposed&&availability.has('viewport3d')&&availability.has('physics')&&availability.has('control')&&!!scene();
+  const selectedPossessable=state=>!!state?.selected?.possessable;
+  /** Gameplay preview needs a controlled, selected avatar. */
+  function ensureControlledSelection(){
+    const snap=session.snapshot();
+    if(!snap.controlledId||!session.getEntries().some(e=>e.id===snap.controlledId))return session.setPlayerModel('capsule');
+    if(!selectedPossessable(snap))session.select(snap.controlledId);
+    return true;
+  }
   const controlling=()=>previewing&&mode==='character'&&!!cinecam&&!disposed;
   const locked=()=>doc.pointerLockElement===canvas;
   function clearInput(){scene()?.clearInput();session.clearKeys();}
@@ -97,7 +104,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
         if(!disposed)syncUI();
       },
     });
-    const yaw=wrap(actor.rotationY+Math.PI);
+    const yaw=wrapAngle(actor.rotationY+Math.PI);
     cinecam.reset(actor.position[0],actor.position[1],actor.position[2],cinecam.config.zoom.initialDistanceM,yaw,cinecam.config.input.initialPitchRad);
     sprint=0;lastPose=null;
     update(0);syncControl();return true;
@@ -125,7 +132,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
   }
   function setMode(next){
     if(next!=='view'&&next!=='character')return false;
-    if(next==='character'&&!available())return false;
+    if(next==='character'&&(!available()||!selectedPossessable(session.snapshot())))return false;
     if(mode===next)return true;
     mode=next;scene()?.cancelGrab();clearInput();
     if(previewing){if(mode==='character')startCamera();else stopCamera();}
@@ -175,6 +182,9 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     scene()?.cancelGrab();clearInput();previewing=true;
     try{
       scene()?.setGameplay(true);layouts.beginPreview();
+      // Gameplay preview needs a controlled, selected avatar: resurrect the
+      // player form if none, or select the current controlled entity.
+      ensureControlledSelection();
       if(wasPaused)session.setRunning(true);
       if(!modes.setMode('character',{force:true}))throw new Error('Режим управления недоступен');
       // setMode(force) calls the host even if character was already selected.
@@ -201,7 +211,9 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     return true;
   }
   function reconcileAvailability(){
-    const enabled=available();
+    // «Управление» is available only with a selected possessable entity;
+    // without selection the framework falls back to «Просмотр» itself.
+    const enabled=available()&&selectedPossessable(session.snapshot());
     if(!enabled&&previewing)stop({focus:false});
     modes.setAvailable('character',enabled);
     syncUI();
@@ -235,7 +247,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     const input=cinecam.config.input,dx=clamp(event.clientX-touchPointer.x,-input.maxMouseDeltaPx,input.maxMouseDeltaPx);
     const dy=clamp(event.clientY-touchPointer.y,-input.maxMouseDeltaPx,input.maxMouseDeltaPx);
     touchPointer.x=event.clientX;touchPointer.y=event.clientY;
-    cinecam.state.yawRad=wrap(cinecam.state.yawRad-dx*input.mouseSensitivityRadPerPixel);
+    cinecam.state.yawRad=wrapAngle(cinecam.state.yawRad-dx*input.mouseSensitivityRadPerPixel);
     const lo=cinecam.state.firstPerson?input.firstPersonPitchMinRad:input.thirdPersonPitchMinRad;
     const hi=cinecam.state.firstPerson?input.firstPersonPitchMaxRad:input.thirdPersonPitchMaxRad;
     cinecam.state.pitchRad=clamp(cinecam.state.pitchRad+dy*(input.verticalSensitivityRadPerPixel||input.mouseSensitivityRadPerPixel),lo,hi);
@@ -244,8 +256,16 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
   for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,event=>{
     if(touchPointer?.id===event.pointerId)touchPointer=null;
   },{signal});
-  const offSession=session.subscribe(state=>{if(!state.running)clearInput();syncUI(state);},{immediate:false});
-  syncUI();
+  const offSession=session.subscribe(state=>{
+    if(!state.running)clearInput();
+    syncUI(state);
+    // During gameplay keep avatar+selection alive (deleting the selected
+    // entity mid-preview hands control to the heir instead of stranding
+    // the camera); in the editor, availability simply follows selection.
+    if(previewing)ensureControlledSelection();
+    reconcileAvailability();
+  },{immediate:false});
+  syncUI();reconcileAvailability();
   return Object.freeze({start,stop,setMode,update,syncControl,toggleFirstPerson,reconcileAvailability,
     get hint(){return hintText;},get active(){return previewing;},get controlling(){return controlling();},get cameraActive(){return controlling();},
     get cinecam(){return cinecam;},get lastPose(){return lastPose;},get mode(){return mode;},

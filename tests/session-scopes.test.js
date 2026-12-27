@@ -12,7 +12,7 @@ test('engine and scopes are isolated, snapshots frozen, commands allowlisted, cl
   const display=createDisplayState(),exchange=createScopeExchange({session:a,display});
   const simulation=exchange.channel('simulation'),selection=exchange.channel('selection'),control=exchange.channel('control');
   assert.equal(exchange.channel('missing'),null);
-  assert.deepEqual(simulation.value,{running:true,gravity:-9.81,timeScale:1,count:3});
+  assert.deepEqual(simulation.value,{running:true,gravity:-9.81,timeScale:1,count:4});
   assert(Object.isFrozen(selection.value.props));assert(Object.isFrozen(selection.value.props[0].position));
   assert.throws(()=>{selection.value.props[0].position[0]=999;},TypeError);
   let updates=0;const unsubscribe=simulation.subscribe(()=>updates++);
@@ -45,7 +45,7 @@ test('session really simulates, selects, edits, removes, resets, pauses and disp
   assert.deepEqual(session.snapshot().actor.position,stationary);assert.equal(session.stepOnce(),true);
   session.setRunning(true);assert.equal(session.stepOnce(),false);session.pressKey('KeyW');advance(session,.5);session.releaseKey('KeyW');
   assert(session.snapshot().actor.position[2]<-.2);
-  session.reset();const reset=session.snapshot();assert.equal(reset.props.length,3);assert.equal(reset.selectedId,null);
+  session.reset();const reset=session.snapshot();assert.equal(reset.props.length,4);assert.equal(reset.selectedId,null);
   assert.deepEqual(reset.actor.position,[0,0,0]);assert.equal(reset.running,true);assert.equal(reset.gravity,-9.81);
   assert(session.beginGrab('ball-1',[.92,.24,.24]));assert(world.constraints.length>=2);
   session.dispose();assert.equal(world.bodies.length,0);assert.equal(world.constraints.length,0);assert.equal(physics.disposed,true);

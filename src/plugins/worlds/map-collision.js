@@ -13,11 +13,18 @@ export function createMapCollision({boxes=[],ramps=[],cylinders=[]}={}) {
   for(const box of boxes){
    const [x,y,z]=box.position??[],[hx,hy,hz]=box.halfExtents??[];
    if(![x,y,z,hx,hy,hz].every(Number.isFinite))continue;
-   const dx=position.x-x,dz=position.z-z,ax=Math.abs(dx),az=Math.abs(dz),top=y+hy;
+   // Optional yaw: work in the box's local frame so a rotated collider
+   // matches its visible mesh instead of protruding as an axis-aligned square.
+   const rot=Number.isFinite(box.rotationY)?box.rotationY:0,cos=Math.cos(rot),sin=Math.sin(rot);
+   const wx=position.x-x,wz=position.z-z;
+   const dx=wx*cos-wz*sin,dz=wx*sin+wz*cos,ax=Math.abs(dx),az=Math.abs(dz),top=y+hy;
    if(ax>hx+r||az>hz+r||position.y>top+.04||position.y+1.7<y-hy)continue;
    if(!box.isWall && top<=position.y+.5 && ax<=hx+r*.5&&az<=hz+r*.5){support=Math.max(support,top);continue;}
    const overlapX=hx+r-ax,overlapZ=hz+r-az;
-   if(overlapX<overlapZ)position.x=x+(dx<0?-1:1)*(hx+r);else position.z=z+(dz<0?-1:1)*(hz+r);
+   let lx=dx,lz=dz;
+   if(overlapX<overlapZ)lx=(dx<0?-1:1)*(hx+r);else lz=(dz<0?-1:1)*(hz+r);
+   position.x=x+lx*cos+lz*sin;
+   position.z=z-lx*sin+lz*cos;
   }
   for(const c of cylinders){
    const x=c.xM,z=c.zM,rr=c.radiusM+r,dx=position.x-x,dz=position.z-z,d=Math.hypot(dx,dz);

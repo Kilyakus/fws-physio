@@ -12,6 +12,6 @@ export function createPhysioMapAdapter(session){
   const state={unitsPerMeter:1,groundY:0,mapBridge:{spawnMapProp:spec=>session.addMapProp(spec)}};
   const arena=({half})=>{state.arenaHalf=half};
   ctx.own(()=>{if(!live)return;live=false;session.clearMapProps();session.clearMapEnvironment();});
-  return {physics,state,arena,toast:()=>{},commitPhysics(){if(live)session.setMapEnvironment({boxes,ramps,cylinders,pools,unitsPerMeter:1,bounds:state.arenaHalf?{minX:-state.arenaHalf,maxX:state.arenaHalf,minZ:-state.arenaHalf,maxZ:state.arenaHalf}:undefined});}};
+  return {physics,state,arena,toast:()=>{},commitPhysics(){if(live)session.setMapEnvironment({boxes,ramps,cylinders,pools,unitsPerMeter:1,bounds:state.arenaHalf?{minX:-state.arenaHalf,maxX:state.arenaHalf,minZ:-state.arenaHalf,maxZ:state.arenaHalf}:null});}};
  };
 }

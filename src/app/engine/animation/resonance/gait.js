@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GAIT as SOURCE_GAIT } from '../../contracts/locomotion.js';
 import { createResonanceMocap } from './mocap.js';
-const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+import {clamp} from '../../math/scalar.js';
 export function createResonanceGait({player,DIM,scale=1.18,groundAt=()=>player.group.position.y,stepUp=.5,config=SOURCE_GAIT}) {
 const GAIT=config, STEP_UP=stepUp, HIP_OFFSET=DIM.hipOffset??.06;
 const {MOCAP_ON,LEG,mocapStride,mocapFoot,mocapBody}=createResonanceMocap(DIM,scale);

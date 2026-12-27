@@ -5,8 +5,8 @@ import { solveCrouchLegs, orientCrouchLegs, CROUCH_LATERAL_STRIDE } from './crou
 import { CrouchFooting } from './crouch-footing.js';
 import { ResonanceAnimator } from './resonance/animator.js';
 import { blendToIdle } from './resonance/preview.js';
+import {clamp} from '../math/scalar.js';
 
-const clamp=THREE.MathUtils.clamp;
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const positionOf=(rig,name)=>rig?.bones?.get(name)??rig?.vrm?.humanoid?.getNormalizedBoneNode(name)??null;
 const speedOf=s=>Math.hypot((s.moveVel?.x??0)+(s.vel?.x??0),(s.moveVel?.z??0)+(s.vel?.z??0));

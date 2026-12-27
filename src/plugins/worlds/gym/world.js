@@ -207,7 +207,8 @@ export function mount(ctx) {
       fill: { color: 0x9aa4f8, intensity: 0.28 },
     },
   });
-  ctx.arena({ half: arenaHalfScene, groundY });
+  // No square movement clamp: the circular parapet colliders below are the
+  // boundary, so there is no invisible wall at ±arenaHalf behind them.
 
     const root = new THREE.Group();
     root.name = 'EnvGymCircularArena';
@@ -363,10 +364,13 @@ export function mount(ctx) {
         root.add(cap);
       }
 
-      // Физический бокс-ограждение для удержания шаров и ящиков внутри круга
+      // Физический бокс-ограждение точно по видимому сегменту парапета
+      // (повёрнут на угол сегмента): раньше здесь был осевой квадрат
+      // 1.1×1.1 м, выпиравший внутрь арены невидимой стеной.
       ctx.physics.addBox({
         position: [wxM * s, groundY + 0.21 * s, wzM * s],
-        halfExtents: [0.55 * s, 0.21 * s, 0.55 * s],
+        halfExtents: [segArcLenM * 0.96 * 0.5 * s, 0.21 * s, 0.16 * s],
+        rotationY: angle,
         isWall: true,
       });
     }

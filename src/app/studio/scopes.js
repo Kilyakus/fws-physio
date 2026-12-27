@@ -1,34 +1,6 @@
 import {icons} from './registry.js';
 import {attachRailKeyboardNav,createRailOverview,renderRail} from 'uix-preparatorio';
 
-/** Scopes touch only their own root and the explicitly provided channels. */
-export function activateDisplay({node,exchange,licenseNotices}) {
-  const display=exchange.channel('display'),simulation=exchange.channel('simulation');
-  const abort=new AbortController(),{signal}=abort;
-  let dialog=null;
-  node.querySelector('[data-show-licenses]').addEventListener('click',()=>{
-    if(dialog){dialog.showModal();return;}
-    dialog=document.createElement('dialog');dialog.className='license-dialog';
-    const head=document.createElement('div');head.className='license-dialog-head';
-    const title=document.createElement('strong');title.textContent='Лицензии и ограничения';
-    const close=document.createElement('button');close.type='button';close.textContent='Закрыть';close.addEventListener('click',()=>dialog.close(),{signal});
-    head.append(title,close);const pre=document.createElement('pre');pre.textContent=licenseNotices;dialog.append(head,pre);document.body.append(dialog);dialog.showModal();
-  },{signal});
-  const buttons=[...node.querySelectorAll('[data-display]')];
-  for(const button of buttons)button.addEventListener('click',()=>{
-    const state=display.value;
-    if(button.dataset.display==='grid')display.setGridVisible(!state.gridVisible);
-    if(button.dataset.display==='collider')display.setColliderVisible(!state.colliderVisible);
-    if(button.dataset.display==='character')display.setCharacterVisible(!state.characterVisible);
-  },{signal});
-  const offDisplay=display.subscribe(state=>{
-    const active={grid:state.gridVisible,collider:state.colliderVisible,character:state.characterVisible};
-    for(const button of buttons){const pressed=active[button.dataset.display];button.classList.toggle('active',pressed);button.setAttribute('aria-pressed',String(pressed));}
-  });
-  const offSim=simulation.subscribe(state=>{node.querySelector('[data-display-status]').textContent=state.running?'АКТИВЕН':'ПАУЗА';});
-  return ()=>{abort.abort();offDisplay();offSim();dialog?.remove();dialog=null;};
-}
-
 export function activatePhysics({node,exchange,studio}) {
   const simulation=exchange.channel('simulation');
   const abort=new AbortController(),{signal}=abort;
@@ -85,7 +57,7 @@ export function activateObjects({node,exchange}) {
   const objectsRail=$('.objects-rail');
   renderRail(objectsRail,[{id:'objects',label:'Объекты сцены',icon:icons.box}],{currentId:'objects',includeOverview:false});
   const detachObjectsRailKeys=attachRailKeyboardNav(objectsRail,{});
-  let signature='',lastSelection=null;
+  let signature=null,lastSelection=null;
   for(const button of node.querySelectorAll('[data-add]'))button.addEventListener('click',()=>simulation.addProp(button.dataset.add),{signal});
   list.addEventListener('click',event=>{const button=event.target.closest('[data-prop-id]');if(button&&list.contains(button))selection.select(button.dataset.propId);},{signal});
   $('[data-impulse]').addEventListener('click',()=>selection.impulseSelected(),{signal});
@@ -100,21 +72,23 @@ export function activateObjects({node,exchange}) {
     const next=state.props.map(x=>`${x.id}:${x.type}`).join('|');
     if(next!==signature){
       signature=next;list.replaceChildren();
+      // Every entity — capsule included — is a row of this one list.
       for(const prop of state.props){
         const button=document.createElement('button');button.type='button';button.className='object-row';button.dataset.propId=prop.id;
-        const icon=document.createElement('span');icon.className='object-icon';icon.innerHTML=prop.type==='sphere'?icons.ball:prop.type==='box'?icons.box:icons.bag;
+        const icon=document.createElement('span');icon.className='object-icon';icon.innerHTML=prop.type==='sphere'?icons.ball:prop.type==='box'?icons.box:prop.type==='character'?icons.person:prop.type==='lampPost'?icons.lamp:icons.bag;
         const text=document.createElement('span');text.className='object-text';const title=document.createElement('b');title.textContent=prop.label;
-        const description=document.createElement('small');description.textContent=prop.type==='pendulumBag'?'Подвесное тело':'Динамическое тело';text.append(title,description);
+        const description=document.createElement('small');description.textContent=prop.kind==='static'?'Статическое тело':prop.type==='pendulumBag'?'Подвесное тело':'Динамическое тело';text.append(title,description);
         const mass=document.createElement('span');mass.className='object-mass';mass.dataset.objectMass='';
         button.append(icon,text,mass);list.append(button);
       }
       if(!state.props.length){const empty=document.createElement('p');empty.className='empty-list';empty.textContent='В сцене пока нет предметов.';list.append(empty);}
     }
     for(const prop of state.props){const button=[...list.querySelectorAll('[data-prop-id]')].find(x=>x.dataset.propId===prop.id);if(!button)continue;
-      button.classList.toggle('selected',prop.id===state.selectedId);button.setAttribute('aria-pressed',String(prop.id===state.selectedId));button.querySelector('[data-object-mass]').textContent=`${prop.mass.toFixed(1)} кг`;}
+      const active=prop.id===state.selectedId||prop.id===state.controlledId;button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));button.querySelector('[data-object-mass]').textContent=`${prop.mass.toFixed(1)} кг`;}
     const selected=state.selected;$('[data-selected-label]').textContent=selected?selected.label:'Объект не выбран';
     $('[data-selected-type]').textContent=selected?'ВЫБРАН':'ВЫБОР';$('[data-selected-empty]').hidden=!!selected;$('[data-selected-settings]').hidden=!selected;
     const mass=$('[data-mass]');if(selected&&(document.activeElement!==mass||lastSelection!==state.selectedId))mass.value=String(selected.mass);lastSelection=state.selectedId;
+    const isStatic=selected?.kind==='static';mass.disabled=isStatic;$('[data-impulse]').disabled=isStatic;
   });
   return ()=>{abort.abort();detachObjectsRailKeys();offSelection();};
 }
@@ -139,7 +113,7 @@ export function activateControl({node,exchange,session}) {
     $('[data-actor-speed]').textContent=`${state.speed.toFixed(2)} м/с`;
     for(const [selector,active] of [['[data-crouch]',state.crouching],['[data-prone]',state.prone]]){const b=$(selector);b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}
   });
-  const syncEnabled=()=>{const running=simulation.value.running,isProp=session.snapshot().playerModel!=='capsule';for(const button of node.querySelectorAll('[data-move],[data-jump]'))button.disabled=!running;for(const button of node.querySelectorAll('[data-crouch],[data-prone]'))button.disabled=!running||isProp;node.querySelector('[data-animation-gait]').disabled=isProp;const title=node.querySelector('.control-card-heading b');if(title)title.textContent=isProp?(session.snapshot().playerModel==='box'?'Куб':'Сфера'):'Капсульный манекен';};
+  const syncEnabled=()=>{const snap=session.snapshot(),running=simulation.value.running,kind=snap.controlledKind,isProp=kind==='sphere'||kind==='box';for(const button of node.querySelectorAll('[data-move],[data-jump]'))button.disabled=!running;for(const button of node.querySelectorAll('[data-crouch],[data-prone]'))button.disabled=!running||isProp;node.querySelector('[data-animation-gait]').disabled=isProp;const title=node.querySelector('.control-card-heading b');if(title)title.textContent=kind==='character'?(snap.props.find(p=>p.id===snap.controlledId)?.label??'Персонаж'):isProp?(kind==='box'?'Куб':'Сфера'):'Капсульный манекен';};
   const offSim=simulation.subscribe(syncEnabled),offPlayer=session.subscribe(syncEnabled);
   return ()=>{abort.abort();detachControlRailKeys();offControl();offSim();offPlayer();offDisplay();};
 }

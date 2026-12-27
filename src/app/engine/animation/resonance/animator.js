@@ -4,6 +4,7 @@ import {formFor} from './forms.js';
 import {createResonanceGait} from './gait.js';
 import {createResonanceFooting} from './footing.js';
 import {createResonanceMocap} from './mocap.js';
+import {clamp} from '../../math/scalar.js';
 
 const RAD=180/Math.PI;
 // An unarmed character rests evenly, regardless of the selected combat form.
@@ -13,7 +14,6 @@ const RELAXED_FOOT=Object.freeze({crouch:-.015,splay:0,lead:0,lean:0});
 // source crouch by leg length on long-legged avatars.
 const SOURCE_TORSO_HEIGHT=.16+.30+.48;
 const SOURCE_SHOULDER_WIDTH=.27*2;
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const node=(rig,name)=>rig?.bones?.get(name) ?? rig?.vrm?.humanoid?.getNormalizedBoneNode(name);
 function measure(root,rig){
   const names=['hips','leftUpperLeg','rightUpperLeg','leftLowerLeg','rightLowerLeg','leftFoot','rightFoot'];

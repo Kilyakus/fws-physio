@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mocapData, mocapEntry } from './mocap-catalog.js';
+import {clamp} from '../math/scalar.js';
 
 const DEG=180/Math.PI;
-const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 /** Linear interpolation; loops wrap smoothly and one-shots retain endpoints. */
 export function sampleCurve(values,phase,loop=false) {
   if (!values?.length) return 0;

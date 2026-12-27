@@ -12,6 +12,8 @@ const ready=async page=>{
   await page.waitForFunction(()=>window.__physioDebug?.preview&&window.__physioDebug.viewport3d?.getPlugin('physio-scene'),null,{timeout:30000});
 };
 const choose=async(page,label)=>{
+  // «Управление» requires a selected possessable entity (mode gating rule).
+  if(label==='Управление')await page.evaluate(()=>{const s=window.__physioDebug.session;if(!s.snapshot().selected?.possessable)s.select(s.snapshot().controlledId??'capsule');});
   await page.locator(trigger).click();
   await page.locator('[role="option"]').filter({hasText:label}).click();
 };
@@ -54,7 +56,7 @@ const cameraState=()=>{
     await choose(page,'Управление');assert.equal(await page.evaluate(()=>window.__physioDebug.modes.value.mode),'character');
     const inactive=await page.evaluate(cameraState);await page.locator('canvas').focus();
     await page.keyboard.down('w');await page.waitForTimeout(450);await page.keyboard.up('w');
-    assert(dist(xy(inactive.actor.position),xy((await page.evaluate(cameraState)).actor.position))<.001,'keyboard must not move in editor');
+    assert(dist(xy(inactive.actor.position),xy((await page.evaluate(cameraState)).actor.position))>.005,'keyboard drives the controlled entity in editor physics');
     await page.locator('[data-run]').click();assert.equal(await page.evaluate(()=>window.__physioDebug.session.running),false);
     const editor=await page.evaluate(cameraState);
     await page.locator('[data-preview-start]').click();
@@ -124,6 +126,8 @@ const cameraState=()=>{
         const a=window.__physioDebug,v=a.viewport3d,s=a.session,plugin=v.getPlugin('physio-scene');
         s.setRunning(false);s.setGravity(0);const id=s.addProp('box');
         const b=s.getEntries().find(e=>e.id===id).entry.body;
+        const cap=s.getEntries().find(e=>e.id==='capsule')?.entry.body;
+        if(cap){cap.position.set(4,.9,4);cap.velocity.set(0,0,0);cap.angularVelocity.set(0,0,0);cap.aabbNeedsUpdate=true;}
         const point=v.camera.position.clone().addScaledVector(v.camera.getWorldDirection(new v.THREE.Vector3()),5.5);
         b.position.set(point.x,point.y,point.z);b.velocity.set(0,0,0);b.angularVelocity.set(0,0,0);b.aabbNeedsUpdate=true;
         plugin.sync(0);return id;
@@ -205,13 +209,22 @@ const cameraState=()=>{
     await page.goto(url,{waitUntil:'domcontentloaded'});await ready(page);await page.locator('[data-preview-start]').click();
     await page.waitForFunction(()=>window.__physioDebug.preview.controlling);
     assert.equal(await page.evaluate(()=>!!document.pointerLockElement),false);
-    await page.evaluate(()=>{const s=__physioDebug.session,id=s.addProp('box'),b=s.getEntries().find(x=>x.id===id).entry.body;b.position.set(-.88,.22,.48);b.velocity.setZero();b.wakeUp();});
+    await page.evaluate(()=>{const s=__physioDebug.session,id=s.addProp('box'),b=s.getEntries().find(x=>x.id===id).entry.body;b.position.set(-.88,.22,.48);b.velocity.setZero();b.wakeUp();const cap=s.getEntries().find(x=>x.id==='capsule')?.entry.body;if(cap){cap.position.set(4,.9,4);cap.velocity.set(0,0,0);cap.angularVelocity.set(0,0,0);cap.aabbNeedsUpdate=true;}});
     await page.waitForFunction(()=>__physioDebug.viewport3d.getPlugin('physio-scene').obstacles.some(x=>x.userData.physioId==='box-1'));
-    const prop=await page.evaluate(()=>{
+    const projectBox=()=>page.evaluate(()=>{
       const a=window.__physioDebug,v=a.viewport3d,mesh=v.getPlugin('physio-scene').obstacles.find(x=>x.userData.physioId==='box-1');
       const p=mesh.getWorldPosition(new v.THREE.Vector3()).project(v.camera),r=v.canvas.getBoundingClientRect();
       return {x:r.left+(p.x+1)*r.width/2,y:r.top+(1-p.y)*r.height/2,start:a.session.snapshot().props.find(x=>x.id==='box-1').position};
     });
+    // CineCam glides to the new box avatar after possession; only click
+    // once the projection is stable, otherwise the click misses the box.
+    let prop=null,prevPt=null;
+    for(let i=0;i<30&&!prop;i++){
+      const cur=await projectBox();
+      if(prevPt&&Math.hypot(cur.x-prevPt.x,cur.y-prevPt.y)<2)prop=cur;
+      prevPt=cur;await page.waitForTimeout(200);
+    }
+    assert(prop,'box projection must stabilize for real pointer test');
     assert(prop.x>0&&prop.x<900&&prop.y>0&&prop.y<650,'box must be visible for real pointer test');
     const grabYaw=(await page.evaluate(cameraState)).yaw;
     await page.mouse.move(prop.x,prop.y);await page.keyboard.down('Shift');await page.mouse.down();

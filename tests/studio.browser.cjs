@@ -28,17 +28,20 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
       const app=window.__physioDebug,v=app.viewport3d;let skinned=0;v.getPlugin('physio-scene').mannequin.traverse(o=>{if(o.isSkinnedMesh)skinned++});
       return {viewport:v.id,plugins:v.listPlugins(),skinned,canvas:v.canvas.tagName,props:app.session.snapshot().props.length};
     });
-    assert.equal(initial.viewport,'viewport3d');assert.equal(initial.canvas,'CANVAS');assert.equal(initial.skinned,1);assert.equal(initial.props,0);
+    assert.equal(initial.viewport,'viewport3d');assert.equal(initial.canvas,'CANVAS');assert.equal(initial.skinned,1);assert.equal(initial.props,1);
     assert(initial.plugins.some(p=>p.id==='physio-scene'&&p.active));
     console.log('PASS built-in viewport3d, real mannequin and registered scene plugin');
 
-    // View mode never steals game keys. Wait for a sleeping ball, launch the
+    // In the editor physics simulation the keyboard drives the controlled
+    // entity (the capsule here — re-selected after addProp possessed the
+    // sphere). Wait for a sleeping ball, verify editor driving, launch the
     // actual project preview, then collide using real keys and the live RAF.
-    await page.evaluate(()=>{const s=__physioDebug.session,id=s.addProp('sphere'),b=s.getEntries().find(x=>x.id===id).entry.body;b.position.set(.92,.24,.24);b.velocity.setZero();b.wakeUp();});
+    await page.evaluate(()=>{const s=__physioDebug.session,id=s.addProp('sphere'),b=s.getEntries().find(x=>x.id===id).entry.body;b.position.set(.92,.24,.24);b.velocity.setZero();b.wakeUp();s.select('capsule');});
     await page.waitForFunction(()=>window.__physioDebug.session.getEntries().find(x=>x.id==='ball-1')?.entry.body.sleepState===2,null,{timeout:60000});
     const before=await page.evaluate(()=>window.__physioDebug.session.snapshot());
-    await page.locator('canvas').focus();await page.keyboard.down('a');await page.waitForTimeout(500);await page.keyboard.up('a');
-    assert.deepEqual(await page.evaluate(()=>window.__physioDebug.session.snapshot().actor.position),before.actor.position);
+    await page.locator('canvas').focus();await page.keyboard.down('a');await page.waitForTimeout(400);await page.keyboard.up('a');
+    assert(dist(before.actor.position,await page.evaluate(()=>window.__physioDebug.session.snapshot().actor.position))>.005,'editor physics keyboard drives the controlled capsule');
+    await page.evaluate(()=>window.__physioDebug.session.resetActor());await page.waitForTimeout(300);
     await page.locator('[data-preview-start]').click();
     await page.waitForFunction(()=>window.__physioDebug.preview?.controlling);
     try{
@@ -67,13 +70,13 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
 
     await page.locator('.lm-TabBar-tab').filter({hasText:'Объекты сцены'}).click();
     await page.locator('[data-add="box"]').click();
-    await page.waitForFunction(()=>window.__physioDebug.session.snapshot().props.length===1);
+    await page.waitForFunction(()=>window.__physioDebug.session.snapshot().props.length===2);
     let selected=await page.evaluate(()=>window.__physioDebug.session.snapshot().selected);assert.equal(selected.type,'box');
     await page.locator('[data-mass]').fill('5.5');await page.locator('[data-mass]').press('Tab');
     await page.waitForFunction(()=>window.__physioDebug.session.snapshot().selected?.mass===5.5);
     await page.locator('[data-impulse]').click();
     assert((await page.evaluate(()=>window.__physioDebug.session.snapshot().selected.speed))>.1);
-    await page.locator('[data-remove]').click();assert.equal(await page.evaluate(()=>window.__physioDebug.session.snapshot().props.length),0);
+    await page.locator('[data-remove]').click();assert.equal(await page.evaluate(()=>window.__physioDebug.session.snapshot().props.length),1);
     await page.locator('.lm-TabBar-tab').filter({hasText:'Физика'}).click();
     await page.getByRole('tab',{name:'Среда',exact:true}).click();
     await page.locator('[data-gravity]').focus();await page.keyboard.press('Home');
@@ -84,11 +87,20 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
     assert.equal(await page.evaluate(()=>window.__physioDebug.session.snapshot().gravity),-9.81);
     console.log('PASS object creation, selection, mass, impulse, removal and environment controls');
 
+    // Colliders of every character entity (capsule included, one system)
+    // follow the Display > Colliders toggle; click his torso point first.
+    const playerPoint=await page.evaluate(()=>{
+      const v=__physioDebug.viewport3d,plugin=v.getPlugin('physio-scene');
+      const p=plugin.actor.position.clone();p.y+=.3;
+      const proj=p.project(v.camera),rect=v.canvas.getBoundingClientRect();
+      return {x:rect.left+(proj.x+1)/2*rect.width,y:rect.top+(1-proj.y)/2*rect.height};
+    });
+    await page.mouse.click(playerPoint.x,playerPoint.y);await page.waitForTimeout(300);
     await page.locator('[data-v3d-graphics-toggle]').click();
     for(const [id,selector] of [['floor-grid','grid'],['collider','collider'],['object','object']]){
       const control=page.locator(`[data-v3d-display-control="${id}"]`),was=await control.isChecked();
       await control.setChecked(!was);
-      const visible=await page.evaluate(selector=>selector==='grid'?__physioDebug.environment.grid.visible:selector==='collider'?__physioDebug.viewport3d.scene.getObjectByName('PhysioActorCollider').visible:__physioDebug.viewport3d.getPlugin('physio-scene').controlledObject.visible,selector);
+      const visible=await page.evaluate(selector=>selector==='grid'?__physioDebug.environment.grid.visible:selector==='collider'?__physioDebug.viewport3d.getPlugin('physio-scene').getObjectById('capsule').getObjectByName('PhysioCharacterCollider').visible:__physioDebug.viewport3d.getPlugin('physio-scene').controlledObject.visible,selector);
       assert.equal(visible,!was);await control.setChecked(was);
     }
     await page.locator('[data-v3d-graphics-toggle]').click();
@@ -115,6 +127,9 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
     await page.mouse.up();assert.equal(await page.evaluate(()=>window.__physioDebug.session.physio.grabs.size),0);
     console.log('PASS real pointer selection, grab, drag and release');
 
+    // Dragging the ball made it the controlled entity (sphere cannot crouch);
+    // hand control back to the capsule entity for the posture checks.
+    await page.evaluate(()=>window.__physioDebug.session.select('capsule'));
     await page.locator('.lm-TabBar-tab').filter({hasText:'Управление'}).click();
     await page.locator('[data-crouch]').click();assert.equal(await page.evaluate(()=>window.__physioDebug.session.snapshot().actor.crouching),true);
     await page.locator('[data-prone]').click();const prone=await page.evaluate(()=>window.__physioDebug.session.snapshot().actor);assert(prone.prone&&!prone.crouching);

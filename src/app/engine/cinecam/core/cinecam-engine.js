@@ -1,14 +1,7 @@
 import { CineCamInputController } from '../input/cinecam-input.js';
 import { resolveCineCamConfig } from '../config/cinecam-config.js';
 import { CineCamRig } from '../rig/cinecam-rig.js';
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
-
-function clamp01(value) {
-  return clamp(value, 0, 1);
-}
+import {clamp, clamp01} from '../../math/scalar.js';
 
 /**
  * Собирает универсальную позу первого лица из уже найденной позиции глаз.

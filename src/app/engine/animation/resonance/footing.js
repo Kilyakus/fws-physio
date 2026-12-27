@@ -1,7 +1,7 @@
 // Idle foot-placement with per-character dependencies; combat-cut code omitted.
 import * as THREE from 'three';
 import {FOOTING as SOURCE_FOOTING} from '../../contracts/locomotion.js';
-const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+import {clamp} from '../../math/scalar.js';
 export function createResonanceFooting({player,DIM,gait,scale=1.18,footWidthScale=1,config=SOURCE_FOOTING}) {
 const FOOTING=config, HIP_OFFSET=DIM.hipOffset??.06;
 const {solveLeg,ANK,floorAt}=gait;

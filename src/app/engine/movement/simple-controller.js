@@ -1,4 +1,5 @@
 import { PhysicsBridge } from './mechanics/bridge.js';
+import {shortestAngle} from '../math/scalar.js';
 
 const finite = (n, fallback = 0) => Number.isFinite(n) ? n : fallback;
 const movement = keys => ({
@@ -21,14 +22,13 @@ export function createCharacterController({root, bounds = null, baseY = 0, speed
   // not the body's facing. The preview explicitly supplies its camera mode.
   let cameraReticleLocked = false, cameraFirstPerson = false, cameraAimRay = null;
   let reticleWasLocked = false, reticleTurnBlend = 0;
-  const angleDelta = (target, current) => Math.atan2(Math.sin(target-current),Math.cos(target-current));
   const assertLive = () => {if (disposed) throw new Error('Character controller disposed');};
   const faceCameraImmediately = () => {
     if (!root.rotation) return;
     const current=finite(root.rotation.y);
     // CineCam yaw points from focus toward the camera; the mannequin's +Z
     // points forward, hence its facing is the camera yaw plus PI.
-    root.rotation.y=current+angleDelta(yaw+Math.PI,current);
+    root.rotation.y=current+shortestAngle(yaw+Math.PI,current);
   };
   const setPosture = (next, name) => {
     assertLive();
@@ -104,7 +104,7 @@ export function createCharacterController({root, bounds = null, baseY = 0, speed
       if(root.rotation) {
         const current=finite(root.rotation.y);
         if(cameraReticleLocked) {
-          const diff=angleDelta(yaw+Math.PI,current);
+          const diff=shortestAngle(yaw+Math.PI,current);
           // Use a short handover when the reticle reappears after a
           // freely orbiting view; afterwards the body tracks yaw immediately.
           if(cameraFirstPerson) {root.rotation.y=current+diff;reticleTurnBlend=0;}
@@ -121,7 +121,7 @@ export function createCharacterController({root, bounds = null, baseY = 0, speed
           reticleWasLocked=false;reticleTurnBlend=0;
           // Preserve the pre-existing free-facing behaviour for other hosts.
           if(Math.hypot(v.x,v.z)>.12){
-            const diff=angleDelta(Math.atan2(v.x,v.z),current);
+            const diff=shortestAngle(Math.atan2(v.x,v.z),current);
             root.rotation.y=current+diff*(1-Math.exp(-11*safe));
           }
         }
@@ -134,8 +134,18 @@ export function createCharacterController({root, bounds = null, baseY = 0, speed
       api.clearKeys();
       root.position.x=position[0];root.position.y=position[1];root.position.z=position[2];
       if(root.rotation)root.rotation.y=0;
-      baseY=position[1];crouching=prone=false;
+      crouching=prone=false;
+      // The ground plane (baseY) belongs to the world, not to the teleport
+      // target: adopting position[1] as the floor makes an airborne
+      // teleport (drag-drop re-possess, mid-air morph to mannequin) walk
+      // on air forever. Keep the plane, place the integrator at the
+      // target, and start airborne when the target is above it so
+      // gravity lands the character normally.
       bridge.root=null;bridge.ensure(root,baseY);
+      const s=bridge.state;
+      s.position.x=position[0];s.position.z=position[2];s.position.y=position[1];
+      s.vy=0;s.grounded=position[1]<=baseY+1e-6;
+      if(s.grounded)s.groundY=baseY;
       emit('posture',{crouching,prone});
     },
     snapshot() {

@@ -5,7 +5,7 @@ import {mountScopeNodes,createScopeAvailability,bindScopeDependencies,activateVi
 import {createPhysioSession} from '../../../api/engine.js';
 import {createScopeExchange,createDisplayState,mountPhysioObjectSelector,collectObjectStructure,renderObjectStructure,makePhysioObjectPortraits} from '../../../api/studio.js';
 import {createPhysioRegistry,defaultLayouts,layoutMode,placements} from './registry.js';
-import {activateControl,activatePhysics} from './scopes.js';
+import {activateControl,activateObjects,activatePhysics} from './scopes.js';
 import {discoverViewportEnvironments} from 'framework-preparatorio/scopes/viewport3d';
 const worldEnvironments=discoverViewportEnvironments({manifests:import.meta.glob('../../plugins/worlds/*/manifest.json',{eager:true,import:'default'}),entries:import.meta.glob('../../plugins/worlds/*/world.js')});
 import {createPhysioMapAdapter} from '../../plugins/worlds/physio-adapter.js';
@@ -126,16 +126,16 @@ export async function createStudioApp({mount='#app'}={}) {
     mountScopeNodes(registry,document);layouts=installLayouts(studio);
     offDependencies=bindScopeDependencies(registry.list(),availability,document);
     const scopeContext={exchange,session,availability,studio,licenseNotices};
-    for(const [id,activate] of [['physics',activatePhysics],['control',activateControl]]){
+    for(const [id,activate] of [['physics',activatePhysics],['objects',activateObjects],['control',activateControl]]){
       const scope=registry.get(id),node=studio.root.querySelector(scope.selector);
       if(!node)throw new Error(`Не найден корень области ${id}`);
       const release=activate({...scopeContext,node,scope});if(typeof release!=='function')throw new Error(`Область ${id} не освободила ресурсы`);active.push(release);
     }
     const node=studio.root.querySelector(registry.get('viewport3d').selector);
     mountSharedGizmoHost(node.querySelector('[data-v3d-stage]'));
-    // Reset is an action, not a HUD decoration: keep it in the viewport header.
-    const reset=document.createElement('button');reset.type='button';reset.className='b-header-btn';reset.dataset.cameraReset='';reset.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3v3h3M2.7 6a5.5 5.5 0 1 1 .8 6"/></svg>';reset.title=reset.ariaLabel='Вернуть исходный вид';
-    reset.addEventListener('click',()=>exchange.channel('display').resetView());node.querySelector('.v3d-navigation').append(reset);
+    // Сброс вида и автовращение — встроенная навигация framework 1.5
+    // ([data-v3d-reset-view] / [data-v3d-auto-rotate] в шаблоне viewport3d);
+    // своя кнопка дублировала бы её, поэтому здесь не создаётся.
     const objectNode=document.createElement('div'),structureNode=studio.root.querySelector('.ai-structure');objectNode.dataset.objectSelect='';node.querySelector('[data-v3d-object-host]').append(objectNode);
     let portraits={};
     const source={list:()=>[{id:'capsule',label:'Манекен',description:'HUMAN · Капсульный персонаж',portrait:portraits.capsule},{id:'box',label:'Куб',description:'PROP · физическое тело',portrait:portraits.box},{id:'sphere',label:'Сфера',description:'PROP · физическое тело',portrait:portraits.sphere}],current:()=>session.snapshot().playerModel,select:id=>session.setPlayerModel(id)};
@@ -202,7 +202,7 @@ export async function createStudioApp({mount='#app'}={}) {
       });
       let seen=display.snapshot().viewReset;
       offView=display.subscribe(state=>{
-        if(state.viewReset!==seen){seen=state.viewReset;viewportDispose.orbit?.reset();}
+        if(state.viewReset!==seen){seen=state.viewReset;const orbit=viewportDispose.orbit;if(orbit&&'autoRotate' in orbit)orbit.autoRotate=false;orbit?.reset();}
         if(viewportDispose.environment?.gridWanted!==state.gridVisible)viewportDispose.environment?.setGrid(state.gridVisible);
       },{immediate:false});
       offEnvironment=viewportDispose.environment?.onChange(()=>{

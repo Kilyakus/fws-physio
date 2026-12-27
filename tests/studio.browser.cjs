@@ -65,7 +65,7 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
     await page.locator('[data-run]').click();assert.equal(await page.evaluate(()=>window.__physioDebug.session.running),true);
     console.log('PASS pause, single step, reset and disabled input while paused');
 
-    await page.locator('[data-section-filter="objects"]').click();
+    await page.locator('.lm-TabBar-tab').filter({hasText:'Объекты сцены'}).click();
     await page.locator('[data-add="box"]').click();
     await page.waitForFunction(()=>window.__physioDebug.session.snapshot().props.length===1);
     let selected=await page.evaluate(()=>window.__physioDebug.session.snapshot().selected);assert.equal(selected.type,'box');
@@ -74,12 +74,13 @@ const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
     await page.locator('[data-impulse]').click();
     assert((await page.evaluate(()=>window.__physioDebug.session.snapshot().selected.speed))>.1);
     await page.locator('[data-remove]').click();assert.equal(await page.evaluate(()=>window.__physioDebug.session.snapshot().props.length),0);
-    await page.locator('[data-section-filter="environment"]').click();
+    await page.locator('.lm-TabBar-tab').filter({hasText:'Физика'}).click();
+    await page.getByRole('tab',{name:'Среда',exact:true}).click();
     await page.locator('[data-gravity]').focus();await page.keyboard.press('Home');
     await page.waitForFunction(()=>window.__physioDebug.session.snapshot().gravity===-25);
     await page.locator('[data-time]').focus();await page.keyboard.press('End');
     await page.waitForFunction(()=>window.__physioDebug.session.snapshot().timeScale===2);
-    await page.locator('[data-section-filter="simulation"]').click();await page.locator('[data-reset]').click();
+    await page.getByRole('tab',{name:'Симуляция',exact:true}).click();await page.locator('[data-reset]').click();
     assert.equal(await page.evaluate(()=>window.__physioDebug.session.snapshot().gravity),-9.81);
     console.log('PASS object creation, selection, mass, impulse, removal and environment controls');
 

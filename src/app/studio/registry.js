@@ -1,4 +1,4 @@
-import {PHYSIO_STRUCTURE_PANEL,PHYSIO_STRUCTURE_ICON_PATH} from '../../../api/studio.js';
+import {PHYSIO_STRUCTURE_PANEL,PHYSIO_STRUCTURE_ICON_PATH,PHYSIO_OBJECT_ICON_PATH} from '../../../api/studio.js';
 import {VIEWPORT3D_STATUS_TEMPLATE} from 'framework-preparatorio/scopes/viewport3d';
 import {createScopeRegistry,createViewport3DScope,VIEWPORT3D_HEADER_TEMPLATE,VIEWPORT3D_TOOLS_TEMPLATE} from 'framework-preparatorio';
 
@@ -44,12 +44,8 @@ const viewportTemplate=`<section class="v3d-scope physio-viewport" data-viewport
 </section>`;
 
 const physicsTemplate=`<section class="section-workspace" data-physics-scope>
- <nav class="section-rail" aria-label="Разделы физики">
-  <button type="button" class="rail-button active" data-section-filter="all" aria-label="Все разделы" aria-pressed="true" title="Все разделы">${icons.grid}</button><span class="rail-divider"></span>
-  <button type="button" class="rail-button" data-section-filter="simulation" aria-label="Симуляция" aria-pressed="false" title="Симуляция">${icons.motion}</button>
-  <button type="button" class="rail-button" data-section-filter="objects" aria-label="Объекты" aria-pressed="false" title="Объекты">${icons.box}</button>
-  <button type="button" class="rail-button" data-section-filter="environment" aria-label="Среда" aria-pressed="false" title="Среда">${icons.sliders}</button>
- </nav>
+ <!-- Кнопки рейла рисует renderRail (uix) в activatePhysics; здесь только контейнер. -->
+ <nav class="section-rail physics-rail" role="tablist" aria-orientation="vertical" aria-label="Разделы физики"></nav>
  <div class="section-scroll">
   <div class="section-filter-bar"><span>РАЗДЕЛЫ</span><strong data-filter-label>Все разделы</strong></div>
   <section class="tool-section" data-section="simulation">
@@ -64,7 +60,21 @@ const physicsTemplate=`<section class="section-workspace" data-physics-scope>
       <button type="button" class="button button-light" data-reset>Сбросить</button>
     </div>
   </section>
-  <section class="tool-section" data-section="objects">
+  <section class="tool-section" data-section="environment">
+    <div class="eyebrow">СРЕДА / ПАРАМЕТРЫ</div><div class="heading-row"><h2>Параметры мира</h2><span class="pill">SI · МЕТРЫ</span></div>
+    <label class="range-field"><span>Гравитация предметов <output data-gravity-value>9.81 м/с²</output></span><input type="range" min="-25" max="0" step="0.01" value="-9.81" data-gravity></label>
+    <label class="range-field"><span>Скорость симуляции <output data-time-value>1.00×</output></span><input type="range" min="0.25" max="2" step="0.05" value="1" data-time></label>
+    <p class="field-note">Гравитация ползунка действует на предметы. Персонаж использует профиль движения Physio.</p>
+  </section>
+ </div>
+</section>`;
+
+
+const objectsTemplate=`<section class="section-workspace" data-objects-scope>
+ <nav class="section-rail objects-rail" role="tablist" aria-orientation="vertical" aria-label="Объекты сцены"></nav>
+ <div class="section-scroll">
+  <div class="section-filter-bar"><span>ОБЪЕКТЫ</span><strong>Сцена</strong></div>
+  <section class="tool-section">
     <div class="tool-heading"><div><div class="eyebrow">ОБЪЕКТЫ / 3D</div><h2>Объекты сцены</h2></div><span class="count-badge" data-objects-count>3</span></div>
     <p class="section-description">Выберите предмет в сцене или в списке.</p>
     <div class="object-list" data-object-list></div>
@@ -77,18 +87,11 @@ const physicsTemplate=`<section class="section-workspace" data-physics-scope>
         <div class="button-row"><button type="button" class="button button-light" data-impulse>Применить импульс</button><button type="button" class="button button-light danger" data-remove>Удалить</button></div></div>
     </div>
   </section>
-  <section class="tool-section" data-section="environment">
-    <div class="eyebrow">СРЕДА / ПАРАМЕТРЫ</div><div class="heading-row"><h2>Параметры мира</h2><span class="pill">SI · МЕТРЫ</span></div>
-    <label class="range-field"><span>Гравитация предметов <output data-gravity-value>9.81 м/с²</output></span><input type="range" min="-25" max="0" step="0.01" value="-9.81" data-gravity></label>
-    <label class="range-field"><span>Скорость симуляции <output data-time-value>1.00×</output></span><input type="range" min="0.25" max="2" step="0.05" value="1" data-time></label>
-    <p class="field-note">Гравитация ползунка действует на предметы. Персонаж использует профиль движения Physio.</p>
-  </section>
  </div>
 </section>`;
 
-
 const controlTemplate=`<section class="section-workspace" data-control-scope>
- <div class="section-rail control-rail" aria-hidden="true"><span class="rail-button active">${icons.motion}</span></div>
+ <nav class="section-rail control-rail" role="tablist" aria-orientation="vertical" aria-label="Управление"></nav>
  <div class="section-scroll control-scroll"><div class="section-filter-bar"><span>УПРАВЛЕНИЕ</span><strong>Персонаж</strong></div>
   <section class="tool-section"><div class="eyebrow">АКТОР / 01</div><div class="heading-row"><h2>Управление</h2><span class="pill" data-posture-pill>СТОИТ</span></div>
    <p class="section-description">Один контроллер Physio для движения и взаимодействия с миром.</p>
@@ -116,8 +119,10 @@ export function createPhysioRegistry() {
   registry.register(createViewport3DScope({enabled:true,scope:{areaId:'viewport',label:'3D Просмотр',hint:'',hideable:false,
     iconPath:'M2.2 4.6 8 1.8l5.8 2.8v6.8L8 14.2l-5.8-2.8V4.6Z M2.2 4.6 8 7.4l5.8-2.8 M8 7.4v6.8',
     template:viewportTemplate}}));
-  registry.register(Object.freeze({id:'physics',areaId:'physics',label:'Физика',hint:'Симуляция / объекты',selector:'[data-physics-scope]',hideable:true,
+  registry.register(Object.freeze({id:'physics',areaId:'physics',label:'Физика',hint:'Симуляция / Среда',selector:'[data-physics-scope]',hideable:true,
     iconPath:'M8 1.6a6.4 6.4 0 1 0 0 12.8A6.4 6.4 0 0 0 8 1.6z M8 4v4l2.5 1.5',template:physicsTemplate}));
+  registry.register(Object.freeze({id:'objects',areaId:'objects',label:'Объекты сцены',hint:'Предметы сцены',selector:'[data-objects-scope]',hideable:true,
+    iconPath:PHYSIO_OBJECT_ICON_PATH,template:objectsTemplate}));
   registry.register(Object.freeze({id:'control',areaId:'control',label:'Управление',hint:'Персонаж / движение',selector:'[data-control-scope]',hideable:true,
     iconPath:'M8 1.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M8 5.5v4.2 M4 8l4-2 4 2 M8 9.7 5 14 M8 9.7 11 14',template:controlTemplate}));
   registry.register(Object.freeze({id:'structure',areaId:'structure',label:'Структура',hint:'Структура объекта',selector:'.ai-structure',hideable:true,iconPath:PHYSIO_STRUCTURE_ICON_PATH,template:PHYSIO_STRUCTURE_PANEL}));

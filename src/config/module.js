@@ -1,5 +1,5 @@
 /**
- * Паспорт модуля Physio для приложений на `framework-preparatorio` (≥ 1.4).
+ * Паспорт модуля Physio для приложений на `framework-preparatorio` (≥ 1.5).
  *
  * Паспорт — данные: тяжёлое (Cannon, Three.js) подключается лениво.
  * Приложение включает модуль в `config/modules.js`:
@@ -20,9 +20,9 @@
  */
 export default Object.freeze({
   id: 'physio',
-  version: '0.4.0',
+  version: '0.5.0',
   title: 'Physio — физический движок, управление персонажами и студия',
-  framework: '>=1.4.0',
+  framework: '>=1.5.0',
   requires: Object.freeze({}),
   params: Object.freeze({ gravity: -9.81 }),
   components: Object.freeze({

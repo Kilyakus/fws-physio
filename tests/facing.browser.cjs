@@ -250,6 +250,12 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     assert.deepEqual(errors,[]);await context.close();
     console.log('PASS native pointer lock with relative-event look, real strafe key and first-person coupling');
 
+    // Fresh browser for the touch section: after several software-rendered
+    // WebGL contexts in one headless browser Chromium stops synthesizing
+    // click from taps (pointer events still fire), unrelated to app code.
+    await browser.close();
+    browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,
+      args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader','--js-flags=--max-old-space-size=256']});
     context=await browser.newContext({viewport:{width:390,height:780},deviceScaleFactor:1,hasTouch:true,isMobile:true,reducedMotion:'reduce'});
     page=await context.newPage();errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(url,{waitUntil:'domcontentloaded',timeout:60000});await ready(page);
@@ -268,7 +274,10 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     // Chromium finishes the low-level swipe asynchronously before a new tap.
     await page.waitForTimeout(400);
     await page.locator('[data-preview-action="camera"]').tap();
-    await page.waitForFunction(()=>window.__physioDebug.preview.cinecam.state.firstPerson,null,{timeout:45000});
+    // Интервальный поллинг: после нескольких WebGL-контекстов в одном браузере
+    // RAF в эмулируемом мобильном контексте может душиться, и ожидание с
+    // polling:'raf' не заметит уже переключённое состояние.
+    await page.waitForFunction(()=>window.__physioDebug.preview.cinecam.state.firstPerson,null,{timeout:45000,polling:500});
     const mobileFp0=await page.evaluate(snapshot);await swipe();const mobileFp1=await page.evaluate(snapshot);
     assert(diff(mobileFp1.yaw,mobileFp0.yaw)>.1&&diff(mobileFp1.actor.rotationY,mobileFp1.yaw+Math.PI)<.02);
     const button=await page.locator('[data-preview-touch] [data-move="right"]').boundingBox(),pos=mobileFp1.actor.position;

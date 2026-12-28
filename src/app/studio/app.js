@@ -104,7 +104,7 @@ export async function createStudioApp({mount='#app'}={}) {
           const dt=previousTime===null?0:Math.min(.05,Math.max(0,(time-previousTime)/1000));previousTime=time;
           const target=viewportDispose?.orbit?.target??new THREE.Vector3(0,.92,0);
           // Apply the camera input and its *visible* reticle state before the
-          // same frame's physics/animation. The pose came from CineCam's last
+          // same frame's physics/animation. The pose came from Camera's last
           // render, so boom obstruction and zoom hysteresis agree
           // with what the player actually sees.
           if(!preview?.syncControl()){

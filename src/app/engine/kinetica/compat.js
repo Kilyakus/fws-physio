@@ -1,1 +1,1 @@
-export * from './rig/src/index.js';
+export * from 'framework-preparatorio/kinetica/compat.js';

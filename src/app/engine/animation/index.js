@@ -1,4 +1,4 @@
-/** Optional Three.js animation layer. Physics and CineCam remain independent. */
+/** Optional Three.js animation layer. Physics and Camera remain independent. */
 export { MOCAP_ANIMATIONS, mocapData, mocapEntry } from './mocap-catalog.js';
 export { MocapPlayer, sampleCurve } from './mocap-player.js';
 export { MapPoseRig, createModelPoseRig, resolveModelBones, MODEL_BONE_ALIASES, CORE_BONES } from './pose-rig.js';

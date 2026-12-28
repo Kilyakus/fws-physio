@@ -26,7 +26,7 @@ export function createCharacterController({root, bounds = null, baseY = 0, speed
   const faceCameraImmediately = () => {
     if (!root.rotation) return;
     const current=finite(root.rotation.y);
-    // CineCam yaw points from focus toward the camera; the mannequin's +Z
+    // Camera yaw points from focus toward the camera; the mannequin's +Z
     // points forward, hence its facing is the camera yaw plus PI.
     root.rotation.y=current+shortestAngle(yaw+Math.PI,current);
   };

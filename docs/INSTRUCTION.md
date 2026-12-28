@@ -30,7 +30,7 @@ npm ci                                                        # в репози�
 ```
 src/app/main.js       запуск студии
 src/app/studio/       интерфейс: области, раскладка, превью, обмен между областями
-src/app/engine/       физика, механика движения, сессия, CineCam, анимация
+src/app/engine/       физика, механика движения, сессия, Camera, анимация
 src/plugins/          worlds/ (карты), viewport3d/ (плагин сцены)
 src/config/           app.js (раскладки), module.js (паспорт модуля)
 src/web/              index.html, стили, шрифты
@@ -64,7 +64,7 @@ api/                  engine.js и studio.js: публичные реэкспо�
 | Пробел | прыжок |
 | C / X | присед / положение лёжа |
 | V | вид от третьего / первого лица |
-| Мышь, колесо | камера CineCam, дистанция |
+| Мышь, колесо | камера Camera, дистанция |
 | Shift + ЛКМ | взять и перетащить предмет в игре (в редакторе предметы тянутся мышью) |
 
 На сенсорном экране доступны экранные кнопки движения и действий. Если браузер
@@ -94,7 +94,7 @@ api/                  engine.js и studio.js: публичные реэкспо�
 - **Механика движения** — чистые функции и состояние без Three.js и DOM
   (`createLocomotion`, `createLocomotionState`); `PhysicsBridge` связывает её
   с объектом, у которого есть `position`.
-- **CineCam** — камера третьего и первого лица; работает в метрах, позу применяет
+- **Camera** — камера третьего и первого лица; работает в метрах, позу применяет
   адаптер хоста.
 - **Области (scopes)** — независимые панели студии. Общаются через обменник
   `createScopeExchange` с каналами `simulation`, `selection`, `control`, `display`:
@@ -151,14 +151,14 @@ waterLevelM}`), `heightfield` (`{heightAtMeters(x,z)}`), `walkableRagdoll`.
 - `resolveLocomotionConfig(overrides)`, `LOCOMOTION_TUNING`, `GAIT`, `FOOTING` —
   данные походки и постановки стоп; `createCharacterController({ physicsConfig })`
   принимает переопределения.
-- `DEFAULT_CINECAM_CONFIG` — замороженные значения камеры по секциям `input`,
+- `DEFAULT_CAMERA_CONFIG` — замороженные значения камеры по секциям `input`,
   `zoom`, `height`, `framing`, `movement`, `obstruction`, `firstPerson`, `projection`;
-  `resolveCineCamConfig(overrides)` возвращает изменяемую копию с вашими правками.
+  `resolveCameraConfig(overrides)` возвращает изменяемую копию с вашими правками.
   Расстояния — метры, углы — радианы.
 
 Модуль для `framework-preparatorio` (`fws-physio/module`): параметр
 `params.physio.gravity` (по умолчанию -9.81, от -40 до 0). Компоненты:
-`physio.engine`, `physio.studio`, `physio.cinecam`, `physio.session`
+`physio.engine`, `physio.studio`, `physio.camera`, `physio.session`
 (сессия с гравитацией из параметров; освобождается вместе с приложением).
 
 ```js
@@ -253,7 +253,7 @@ animation.update(dt, controller.physics.state, {
 });
 ```
 
-`yaw` — угол CineCam от точки фокуса к камере. Корень должен стоять на опорной
+`yaw` — угол Camera от точки фокуса к камере. Корень должен стоять на опорной
 поверхности, `state.groundY` — её мировая высота. Для другого рига передайте свой
 адаптер с `bones`, `rest`, `signs`, `reset()` и `apply(pose)`; нужны обе ноги
 и равномерный масштаб.
@@ -261,9 +261,9 @@ animation.update(dt, controller.physics.state, {
 Камера:
 
 ```js
-import { CineCam } from "fws-physio/cinecam";
+import { Camera } from "fws-physio/camera";
 
-const cam = new CineCam({ camera, canvas: renderer.domElement,
+const cam = new Camera({ camera, canvas: renderer.domElement,
   config: { zoom: { initialDistanceM: 4 } } });
 const pose = cam.updateThirdPerson(dt, { xM, zM, groundYM, facingYaw });
 cam.applyPose(pose, { unitsPerMeter: 1 });
@@ -361,7 +361,7 @@ export function activateStats({ node, exchange }) {
 
 ### `fws-physio/engine`
 
-Включает всё из `fws-physio` и `fws-physio/cinecam`, а также:
+Включает всё из `fws-physio` и `fws-physio/camera`, а также:
 
 | Имя | Назначение |
 | --- | --- |
@@ -405,16 +405,16 @@ grounded, crouching, prone, speed }`. Подписчикам снимок отп
 хост обязан предоставить `pressKey`, `releaseKey`, `clearKeys`, `jump`; для клавиш C и X —
 также `toggleCrouch`, `toggleProne`.
 
-### `fws-physio/cinecam`
+### `fws-physio/camera`
 
 | Имя | Назначение |
 | --- | --- |
-| `CineCam({ camera?, canvas?, config?, isEnabled?, isMenuOpen?, onPointerLockChange?, ... })` | камера: `state` (`yawRad`, `pitchRad`, `distanceM`, `firstPerson`, `pointerLocked`), `updateThirdPerson`, `firstPersonPose`, `applyPose`, `updateFov`, `setFirstPerson`, `toggleFirstPerson`, `requestPointerLock`, `exitPointerLock`, `setConfig`, `reset`, `dispose` |
-| `CineCamRig` | численный риг без DOM и Three.js |
-| `CineCamInputController` | мышь, колесо, pointer lock |
-| `DEFAULT_CINECAM_CONFIG`, `resolveCineCamConfig(overrides?)` | настройки |
-| `buildCineCamFirstPersonPose`, `applyCineCamPose`, `updateCineCamFov`, `applyCineCamBodyHeight` | функции для собственного адаптера |
-| `CINECAM_BODY_RELATIVE_KEYS`, `CINECAM_REFERENCE_BODY_HEIGHT_M` | параметры, привязанные к росту тела |
+| `Camera({ camera?, canvas?, config?, isEnabled?, isMenuOpen?, onPointerLockChange?, ... })` | камера: `state` (`yawRad`, `pitchRad`, `distanceM`, `firstPerson`, `pointerLocked`), `updateThirdPerson`, `firstPersonPose`, `applyPose`, `updateFov`, `setFirstPerson`, `toggleFirstPerson`, `requestPointerLock`, `exitPointerLock`, `setConfig`, `reset`, `dispose` |
+| `CameraRig` | численный риг без DOM и Three.js |
+| `CameraInputController` | мышь, колесо, pointer lock |
+| `DEFAULT_CAMERA_CONFIG`, `resolveCameraConfig(overrides?)` | настройки |
+| `buildCameraFirstPersonPose`, `applyCameraPose`, `updateCameraFov`, `applyCameraBodyHeight` | функции для собственного адаптера |
+| `CAMERA_BODY_RELATIVE_KEYS`, `CAMERA_REFERENCE_BODY_HEIGHT_M` | параметры, привязанные к росту тела |
 
 ### `fws-physio/animation` (нужен `three`)
 
@@ -450,7 +450,7 @@ grounded, crouching, prone, speed }`. Подписчикам снимок отп
 
 `npm test` запускает юнит-тесты: падение и контакты, статическая геометрия,
 груша, вода и рельеф, акторы, телепортация и захват, жизненный цикл мира,
-сессии и обменник, механика движения, CineCam, mocap, паспорт модуля, независимость
+сессии и обменник, механика движения, Camera, mocap, паспорт модуля, независимость
 движка от студии. `npm run test:browser` проверяет в Chromium настоящий `viewport3d`,
 ввод, выбор и перетаскивание, панели, превью, mocap и ориентацию персонажа.
 

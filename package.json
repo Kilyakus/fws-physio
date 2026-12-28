@@ -1,6 +1,6 @@
 {
   "name": "fws-physio",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Physio: независимый физический движок, управление персонажами и студия",
   "type": "module",
   "license": "UNLICENSED",
@@ -12,7 +12,7 @@
     "./module": "./src/config/module.js",
     ".": "./src/app/engine/physics/index.js",
     "./engine": "./api/engine.js",
-    "./cinecam": "./src/app/engine/cinecam/index.js",
+    "./camera": "./src/app/engine/camera/index.js",
     "./animation": "./src/app/engine/animation/index.js",
     "./control": "./api/engine.js",
     "./contracts/locomotion": "./api/engine.js",
@@ -36,21 +36,24 @@
     "vite.config.js",
     "README.md",
     "LICENSE",
-    "THIRD_PARTY_NOTICES.txt"
+    "THIRD_PARTY_NOTICES.txt",
+    "tools/"
   ],
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "start": "vite build && vite preview --host 0.0.0.0 --port 4173 --strictPort",
+    "dev": "vite",
+    "start": "node tools/start.mjs",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0",
-    "test": "node --test tests/*.test.js",
+    "preview": "vite preview",
+    "test": "node --test --test-concurrency=2 tests/*.test.js",
     "test:browser": "node tests/studio.browser.cjs && node tests/preview.browser.cjs && node tests/mocap.browser.cjs && node tests/facing.browser.cjs",
     "test:browser:mocap": "node tests/mocap.browser.cjs",
     "test:browser:facing": "node tests/facing.browser.cjs",
-    "build:standalone": "vite build --mode standalone"
+    "build:standalone": "vite build --mode standalone",
+    "desktop": "node tools/start.mjs --desktop"
   },
   "dependencies": {
-    "cannon-es": "0.20.0"
+    "cannon-es": "0.20.0",
+    "framework-preparatorio": "git+ssh://git@github.com/Kilyakus/framework-preparatorio.git"
   },
   "peerDependencies": {
     "three": ">=0.180.0 <0.190.0"
@@ -61,18 +64,20 @@
     }
   },
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.12.0"
   },
   "devDependencies": {
-    "character-mannequin": "git+https://github.com/Kilyakus/character-mannequin.git#f063e9d6770f40570b7316b5e7abc0683ab460e7",
-    "framework-preparatorio": "git+https://github.com/Kilyakus/framework-preparatorio.git",
-    "playwright": "1.64.1",
+    "character-mannequin": "git+ssh://git@github.com/Kilyakus/character-mannequin.git",
+    "playwright": "1.66.1",
     "three": "0.186.1",
-    "uix-preparatorio": "git+https://github.com/Kilyakus/uix-preparatorio.git",
+    "uix-preparatorio": "git+ssh://git@github.com/Kilyakus/uix-preparatorio.git",
     "vite": "7.3.7",
-    "vite-plugin-singlefile": "2.3.0"
+    "vite-plugin-singlefile": "2.3.0",
+    "electron": "45.8.2"
   },
   "allowScripts": {
-    "esbuild@0.28.2": true
-  }
+    "esbuild@0.28.2": true,
+    "electron@45.8.2": true
+  },
+  "main": "tools/electron.cjs"
 }

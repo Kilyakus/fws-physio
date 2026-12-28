@@ -1,4 +1,4 @@
-import { CineCam, applyCineCamBodyHeight, resolveCineCamConfig } from 'fws-physio/cinecam';
+import { Camera, applyCameraBodyHeight, resolveCameraConfig } from 'fws-physio/camera';
 import {clamp, wrapAngle} from '../engine/math/scalar.js';
 
 /** Physio contributes the application mode; free view/orbit remain framework built-ins. */
@@ -22,7 +22,7 @@ export function resolvePhysioEyePoint({eye,neck,actor,config}={}) {
 }
 
 /**
- * Studio-specific adapter around Physio's CineCam. The library owns the rig
+ * Studio-specific adapter around Physio's Camera. The library owns the rig
  * and mouse input; this host owns the mannequin anchors, collision query,
  * editor view, preview UI, lifecycle and touch input. No second frame loop.
  */
@@ -33,7 +33,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
   let hintText='ЛКМ — обзор или перетаскивание предметов · колёсико — масштаб';
   const reticle=node.querySelector('[data-preview-reticle]'),touch=node.querySelector('[data-preview-touch]');
   const touchButtons=[...touch.querySelectorAll('button')],raycaster=new THREE.Raycaster();
-  let mode=modes.value.mode,previewing=false,disposed=false,cinecam=null,lastPose=null,editorView=null;
+  let mode=modes.value.mode,previewing=false,disposed=false,cameraController=null,lastPose=null,editorView=null;
   let previousMode='view',wasPaused=false,sprint=0,touchPointer=null;
   const scene=()=>viewport.disposed?null:viewport.getPlugin('physio-scene');
   const available=()=>!disposed&&availability.has('viewport3d')&&availability.has('physics')&&availability.has('control')&&!!scene();
@@ -45,7 +45,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     if(!selectedPossessable(snap))session.select(snap.controlledId);
     return true;
   }
-  const controlling=()=>previewing&&mode==='character'&&!!cinecam&&!disposed;
+  const controlling=()=>previewing&&mode==='character'&&!!cameraController&&!disposed;
   const locked=()=>doc.pointerLockElement===canvas;
   function clearInput(){scene()?.clearInput();session.clearKeys();}
   function stopTouch(){
@@ -78,7 +78,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     for(const [action,value] of [['crouch',state.actor.crouching],['prone',state.actor.prone]])
       touch.querySelector(`[data-preview-action="${action}"]`)?.setAttribute('aria-pressed',String(value));
     const cameraButton=touch.querySelector('[data-preview-action="camera"]');
-    cameraButton?.setAttribute('aria-pressed',String(!!cinecam?.state.firstPerson));
+    cameraButton?.setAttribute('aria-pressed',String(!!cameraController?.state.firstPerson));
   }
   function captureEditorView(){
     return {position:camera.position.clone(),quaternion:camera.quaternion.clone(),target:orbit.target.clone(),
@@ -90,14 +90,14 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     camera.fov=editorView.fov;camera.near=editorView.near;camera.zoom=editorView.zoom;camera.updateProjectionMatrix();
   }
   function startCamera(){
-    if(cinecam||!previewing||mode!=='character')return false;
+    if(cameraController||!previewing||mode!=='character')return false;
     const actor=session.snapshot().actor;
     // Keep the mannequin's feet in view at the default vertical FOV: the
     // close over-the-shoulder camera hid the very gait this preview shows.
-    const config=resolveCineCamConfig({zoom:{initialDistanceM:4.6},framing:{farOffsetUpM:0,zoomRiseFraction:0}});
-    const reference=resolveCineCamConfig(config);
-    applyCineCamBodyHeight(config,1.75,{reference});
-    cinecam=new CineCam({camera,canvas,config,windowTarget:win,documentTarget:doc,
+    const config=resolveCameraConfig({zoom:{initialDistanceM:4.6},framing:{farOffsetUpM:0,zoomRiseFraction:0}});
+    const reference=resolveCameraConfig(config);
+    applyCameraBodyHeight(config,1.75,{reference});
+    cameraController=new Camera({camera,canvas,config,windowTarget:win,documentTarget:doc,
       isEnabled:()=>controlling(),isMenuOpen:()=>!!scene()?.grabbing,
       onPointerLockChange:({nowLocked})=>{
         if(nowLocked&&!controlling())try{doc.exitPointerLock?.();}catch{}
@@ -105,7 +105,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
       },
     });
     const yaw=wrapAngle(actor.rotationY+Math.PI);
-    cinecam.reset(actor.position[0],actor.position[1],actor.position[2],cinecam.config.zoom.initialDistanceM,yaw,cinecam.config.input.initialPitchRad);
+    cameraController.reset(actor.position[0],actor.position[1],actor.position[2],cameraController.config.zoom.initialDistanceM,yaw,cameraController.config.input.initialPitchRad);
     sprint=0;lastPose=null;
     update(0);syncControl();return true;
   }
@@ -119,13 +119,13 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     // When the dot is visible, use the rendered Physio camera ray as the aim
     // source (not a guessed body-forward vector or just the orbit input yaw).
     const yaw=aimOrigin&&aimPoint&&Math.hypot(aimOrigin.x-aimPoint.x,aimOrigin.z-aimPoint.z)>1e-4
-      ?Math.atan2(aimOrigin.x-aimPoint.x,aimOrigin.z-aimPoint.z):cinecam.state.yawRad;
-    session.setCameraView({yaw,reticleVisible,firstPerson:cinecam.state.firstPerson,aimOrigin,aimPoint});
+      ?Math.atan2(aimOrigin.x-aimPoint.x,aimOrigin.z-aimPoint.z):cameraController.state.yawRad;
+    session.setCameraView({yaw,reticleVisible,firstPerson:cameraController.state.firstPerson,aimOrigin,aimPoint});
     return true;
   }
   function stopCamera(){
     stopTouch();scene()?.cancelGrab();scene()?.setFirstPerson(false);
-    const old=cinecam;cinecam=null;lastPose=null;
+    const old=cameraController;cameraController=null;lastPose=null;
     session.setCameraView({reticleVisible:false,firstPerson:false});
     old?.exitPointerLock();old?.dispose();
     restoreEditorView();reticle.hidden=true;
@@ -142,36 +142,36 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     const objects=scene()?.obstacles??[];if(!objects.length)return wanted;
     raycaster.set(new THREE.Vector3(fx,fy,fz),new THREE.Vector3(dx,dy,dz).normalize());raycaster.far=wanted;
     const hit=raycaster.intersectObjects(objects,false)[0];
-    return hit?Math.max(cinecam.config.obstruction.minBoomDistanceM,hit.distance-cinecam.config.obstruction.hitInsetM):wanted;
+    return hit?Math.max(cameraController.config.obstruction.minBoomDistanceM,hit.distance-cameraController.config.obstruction.hitInsetM):wanted;
   }
   function update(dt){
     if(!controlling())return;
     const actor=session.snapshot().actor,anchors=scene()?.cameraAnchors()??{};
     const keys=session.controller.keys,target=(keys.has('ShiftLeft')||keys.has('ShiftRight'))&&actor.speed>.08?1:0;
     const safe=Number.isFinite(dt)?Math.max(0,dt):0;
-    sprint+=(target-sprint)*(1-Math.exp(-cinecam.config.movement.sprintBlendFollowLambda*safe));
+    sprint+=(target-sprint)*(1-Math.exp(-cameraController.config.movement.sprintBlendFollowLambda*safe));
     const inputs={xM:actor.position[0],zM:actor.position[2],groundYM:actor.position[1],facingYaw:actor.rotationY,
       crouch01:actor.crouching?1:0,prone01:actor.prone?1:0,velXM:actor.velocity[0],velZM:actor.velocity[2],
       verticalVelM:actor.velocity[1],sprint01:sprint,resolveObstructionM:resolveObstruction};
     if(anchors.neck){inputs.neckXM=anchors.neck.x;inputs.neckYM=anchors.neck.y;inputs.neckZM=anchors.neck.z;}
     let pose;
-    if(cinecam.state.firstPerson){
-      const eye=resolvePhysioEyePoint({eye:anchors.eye,neck:anchors.neck,actor,config:cinecam.config});
-      const forward=cinecam.config.firstPerson.noseForwardM,yaw=cinecam.state.yawRad;
-      const eyePoint={x:eye.x-Math.sin(yaw)*forward,y:eye.y+cinecam.config.firstPerson.noseVerticalOffsetM,z:eye.z-Math.cos(yaw)*forward};
-      pose=cinecam.firstPersonPose(eyePoint,{groundYM:inputs.groundYM,sprint01:sprint,eyeForwardM:0});
-      cinecam.applyPose(pose);
+    if(cameraController.state.firstPerson){
+      const eye=resolvePhysioEyePoint({eye:anchors.eye,neck:anchors.neck,actor,config:cameraController.config});
+      const forward=cameraController.config.firstPerson.noseForwardM,yaw=cameraController.state.yawRad;
+      const eyePoint={x:eye.x-Math.sin(yaw)*forward,y:eye.y+cameraController.config.firstPerson.noseVerticalOffsetM,z:eye.z-Math.cos(yaw)*forward};
+      pose=cameraController.firstPersonPose(eyePoint,{groundYM:inputs.groundYM,sprint01:sprint,eyeForwardM:0});
+      cameraController.applyPose(pose);
     }else{
-      pose=cinecam.updateThirdPerson(safe,inputs);
-      cinecam.applyPose(pose,{groundHeightAtMeters:()=>0,minGroundClearanceM:cinecam.config.projection.minGroundClearanceM});
+      pose=cameraController.updateThirdPerson(safe,inputs);
+      cameraController.applyPose(pose,{groundHeightAtMeters:()=>0,minGroundClearanceM:cameraController.config.projection.minGroundClearanceM});
     }
-    // The gameplay view uses Physio CineCam's own FOV baseline, not the
+    // The gameplay view uses Physio Camera's own FOV baseline, not the
     // arbitrary editor viewport lens. The editor lens is restored on exit.
-    cinecam.updateFov(safe,pose,cinecam.config.projection.baseFovDeg);lastPose=pose;reticle.hidden=pose.reticleVisible===false;
+    cameraController.updateFov(safe,pose,cameraController.config.projection.baseFovDeg);lastPose=pose;reticle.hidden=pose.reticleVisible===false;
   }
   function toggleFirstPerson(){
     if(!controlling())return false;
-    const enabled=cinecam.toggleFirstPerson();
+    const enabled=cameraController.toggleFirstPerson();
     if(enabled){scene()?.setFirstPerson(true);camera.near=.025;}
     else {scene()?.setFirstPerson(false);camera.near=editorView?.near??.05;}
     camera.updateProjectionMatrix();update(0);syncControl();syncUI();return enabled;
@@ -188,12 +188,12 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
       if(wasPaused)session.setRunning(true);
       if(!modes.setMode('character',{force:true}))throw new Error('Режим управления недоступен');
       // setMode(force) calls the host even if character was already selected.
-      mode='character';if(!cinecam)startCamera();
+      mode='character';if(!cameraController)startCamera();
       canvas.focus({preventScroll:true});syncUI();
       // Call within the initiating mouse click; sandbox restrictions fall back
       // to drag. Touch input needs absolute coordinates, so never lock for a
       // touch launch (a mouse on a hybrid device can still click the canvas).
-      if(preferPointerLock)cinecam?.requestPointerLock();
+      if(preferPointerLock)cameraController?.requestPointerLock();
       return true;
     }catch(error){
       console.warn('Не удалось запустить игровой просмотр:',error);
@@ -220,10 +220,10 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
   }
   startButton.addEventListener('click',event=>start({preferPointerLock:
     event.pointerType!=='touch'&&!win.matchMedia?.('(pointer: coarse)')?.matches}),{signal});
-  exit.addEventListener('click',()=>{if(locked())cinecam?.exitPointerLock();else stop();},{signal});
+  exit.addEventListener('click',()=>{if(locked())cameraController?.exitPointerLock();else stop();},{signal});
   doc.addEventListener('keydown',event=>{
     if(event.defaultPrevented||!previewing||event.key!=='Escape')return;
-    if(locked()){cinecam?.exitPointerLock();event.preventDefault();return;}
+    if(locked()){cameraController?.exitPointerLock();event.preventDefault();return;}
     event.preventDefault();stop();
   },{signal});
   for(const button of touch.querySelectorAll('[data-preview-action]'))button.addEventListener('click',event=>{
@@ -235,7 +235,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     else if(action==='jump')session.jump();
     if(event.detail>0)button.blur();syncUI();
   },{signal});
-  // CineCam handles mouse/pointer lock. A single touch on the canvas rotates
+  // Camera handles mouse/pointer lock. A single touch on the canvas rotates
   // with the same sensitivity and pitch clamps when a touch device is used.
   canvas.addEventListener('pointerdown',event=>{
     if(event.pointerType!=='touch'||!controlling()||touchPointer||scene()?.grabbing)return;
@@ -244,13 +244,13 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
   },{signal});
   canvas.addEventListener('pointermove',event=>{
     if(!touchPointer||touchPointer.id!==event.pointerId||!controlling())return;
-    const input=cinecam.config.input,dx=clamp(event.clientX-touchPointer.x,-input.maxMouseDeltaPx,input.maxMouseDeltaPx);
+    const input=cameraController.config.input,dx=clamp(event.clientX-touchPointer.x,-input.maxMouseDeltaPx,input.maxMouseDeltaPx);
     const dy=clamp(event.clientY-touchPointer.y,-input.maxMouseDeltaPx,input.maxMouseDeltaPx);
     touchPointer.x=event.clientX;touchPointer.y=event.clientY;
-    cinecam.state.yawRad=wrapAngle(cinecam.state.yawRad-dx*input.mouseSensitivityRadPerPixel);
-    const lo=cinecam.state.firstPerson?input.firstPersonPitchMinRad:input.thirdPersonPitchMinRad;
-    const hi=cinecam.state.firstPerson?input.firstPersonPitchMaxRad:input.thirdPersonPitchMaxRad;
-    cinecam.state.pitchRad=clamp(cinecam.state.pitchRad+dy*(input.verticalSensitivityRadPerPixel||input.mouseSensitivityRadPerPixel),lo,hi);
+    cameraController.state.yawRad=wrapAngle(cameraController.state.yawRad-dx*input.mouseSensitivityRadPerPixel);
+    const lo=cameraController.state.firstPerson?input.firstPersonPitchMinRad:input.thirdPersonPitchMinRad;
+    const hi=cameraController.state.firstPerson?input.firstPersonPitchMaxRad:input.thirdPersonPitchMaxRad;
+    cameraController.state.pitchRad=clamp(cameraController.state.pitchRad+dy*(input.verticalSensitivityRadPerPixel||input.mouseSensitivityRadPerPixel),lo,hi);
     event.preventDefault();
   },{signal});
   for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,event=>{
@@ -268,6 +268,6 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
   syncUI();reconcileAvailability();
   return Object.freeze({start,stop,setMode,update,syncControl,toggleFirstPerson,reconcileAvailability,
     get hint(){return hintText;},get active(){return previewing;},get controlling(){return controlling();},get cameraActive(){return controlling();},
-    get cinecam(){return cinecam;},get lastPose(){return lastPose;},get mode(){return mode;},
+    get cameraController(){return cameraController;},get lastPose(){return lastPose;},get mode(){return mode;},
     dispose(){if(disposed)return false;if(previewing)stop({focus:false});disposed=true;abort.abort();offSession();stopTouch();return true;}});
 }

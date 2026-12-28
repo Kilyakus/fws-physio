@@ -1,3 +1,4 @@
+import {createObjectScope} from 'framework-preparatorio/scopes/object';
 import {PHYSIO_STRUCTURE_PANEL,PHYSIO_STRUCTURE_ICON_PATH,PHYSIO_OBJECT_ICON_PATH} from '../../../api/studio.js';
 import {VIEWPORT3D_STATUS_TEMPLATE} from 'framework-preparatorio/scopes/viewport3d';
 import {createScopeRegistry,createViewport3DScope,VIEWPORT3D_HEADER_TEMPLATE,VIEWPORT3D_TOOLS_TEMPLATE} from 'framework-preparatorio';
@@ -126,7 +127,7 @@ export function createPhysioRegistry() {
     iconPath:PHYSIO_OBJECT_ICON_PATH,template:objectsTemplate}));
   registry.register(Object.freeze({id:'control',areaId:'control',label:'Управление',hint:'Персонаж / движение',selector:'[data-control-scope]',hideable:true,
     iconPath:'M8 1.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M8 5.5v4.2 M4 8l4-2 4 2 M8 9.7 5 14 M8 9.7 11 14',template:controlTemplate}));
-  registry.register(Object.freeze({id:'structure',areaId:'structure',label:'Структура',hint:'Структура объекта',selector:'.ai-structure',hideable:true,iconPath:PHYSIO_STRUCTURE_ICON_PATH,template:PHYSIO_STRUCTURE_PANEL}));
+  registry.register(Object.freeze(createObjectScope({id:'structure',areaId:'structure',hint:'Структура объекта'})));
   return registry;
 }
 

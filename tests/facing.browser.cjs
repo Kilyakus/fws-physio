@@ -14,12 +14,12 @@ const snapshot=()=>{
   const scene=v.getPlugin('physio-scene'),reticle=document.querySelector('[data-preview-reticle]');
   const direction=v.camera.getWorldDirection(new v.THREE.Vector3());
   const eye=scene.cameraAnchors().eye;
-  return {actor:s,renderYaw:scene.actor.rotation.y,yaw:p.cinecam?.state.yawRad,
-    first:p.cinecam?.state.firstPerson,coupled:d.session.controller.cameraCoupled,
+  return {actor:s,renderYaw:scene.actor.rotation.y,yaw:p.cameraController?.state.yawRad,
+    first:p.cameraController?.state.firstPerson,coupled:d.session.controller.cameraCoupled,
     visible:!reticle.hidden,focusMode:p.lastPose?.focusMode,animation:scene.animation,
     aimRay:d.session.controller.cameraAimRay,aimPose:p.lastPose?{cam:p.lastPose.cam,focus:p.lastPose.focus}:null,
     camera:v.camera.position.toArray(),direction:direction.toArray(),eye:eye?.toArray(),
-    nose:p.cinecam?.config.firstPerson.noseForwardM,noseY:p.cinecam?.config.firstPerson.noseVerticalOffsetM};
+    nose:p.cameraController?.config.firstPerson.noseForwardM,noseY:p.cameraController?.config.firstPerson.noseVerticalOffsetM};
 };
 const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.getPlugin('physio-scene')&&
   document.querySelector('[data-app-ready="true"]'),null,{timeout:90000});
@@ -34,7 +34,7 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     let context=await browser.newContext({viewport:{width:1100,height:720},reducedMotion:'reduce'});
     let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
     // Headless pointer-lock warps CDP mouse events; fallback drag is genuine
-    // Playwright input and runs through the same CineCam handler.
+    // Playwright input and runs through the same Camera handler.
     await page.addInitScript(()=>Object.defineProperty(HTMLCanvasElement.prototype,'requestPointerLock',{configurable:true,value:undefined}));
     await page.goto(url,{waitUntil:'domcontentloaded',timeout:60000});await ready(page);
     await page.locator('.lm-TabBar-tab').filter({hasText:'Управление'}).click();
@@ -47,7 +47,7 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
       const frame=()=>{
         const d=window.__physioDebug,scene=d?.viewport3d?.getPlugin('physio-scene');
         if(scene&&d.preview?.controlling){
-          const body=scene.mannequin,a=d.session.snapshot().actor,cam=d.preview.cinecam;
+          const body=scene.mannequin,a=d.session.snapshot().actor,cam=d.preview.cameraController;
           window.__facingTrace.push({time:performance.now(),position:a.position,rotationY:a.rotationY,
             yaw:cam.state.yawRad,visible:!document.querySelector('[data-preview-reticle]').hidden,
             animation:scene.animation,thigh:body.getObjectByName('thighL').quaternion.toArray(),
@@ -73,12 +73,12 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     assert.equal(dot.before,'none');assert.equal(dot.after,'none');assert(Math.abs(dot.x)<.1&&Math.abs(dot.y)<.1);
     log.reticle=dot;
     async function drag(dx,dy=0){
-      const prev=await page.evaluate(()=>window.__physioDebug.preview.cinecam.state.yawRad);
+      const prev=await page.evaluate(()=>window.__physioDebug.preview.cameraController.state.yawRad);
       await page.mouse.move(690,220);await page.mouse.down();await page.mouse.move(690+dx,220+dy,{steps:8});await page.mouse.up();
-      await page.waitForFunction(old=>Math.abs(Math.atan2(Math.sin(window.__physioDebug.preview.cinecam.state.yawRad-old),Math.cos(window.__physioDebug.preview.cinecam.state.yawRad-old)))>.1,prev,{timeout:15000});
+      await page.waitForFunction(old=>Math.abs(Math.atan2(Math.sin(window.__physioDebug.preview.cameraController.state.yawRad-old),Math.cos(window.__physioDebug.preview.cameraController.state.yawRad-old)))>.1,prev,{timeout:15000});
     }
     async function waitAligned(){
-      await page.waitForFunction(()=>{const d=window.__physioDebug,a=d.session.snapshot().actor,y=d.preview.cinecam.state.yawRad;
+      await page.waitForFunction(()=>{const d=window.__physioDebug,a=d.session.snapshot().actor,y=d.preview.cameraController.state.yawRad;
         return Math.abs(Math.atan2(Math.sin(a.rotationY-y-Math.PI),Math.cos(a.rotationY-y-Math.PI)))<.02&&
           Math.abs(Math.atan2(Math.sin(d.viewport3d.getPlugin('physio-scene').actor.rotation.y-a.rotationY),Math.cos(d.viewport3d.getPlugin('physio-scene').actor.rotation.y-a.rotationY)))<.001;
       },null,{timeout:45000,polling:'raf'});
@@ -154,7 +154,7 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     await crouchCase('crouchBack','s',true);
     console.log('PASS aimed crouch strafe and reverse FBX playback on real keyboard/RAF');
 
-    // CineCam's own applied boom distance determines whether the dot is shown;
+    // Camera's own applied boom distance determines whether the dot is shown;
     // orbit in close mode must not pull a stationary body around.
     await page.evaluate(()=>window.__physioDebug.session.resetActor());
     await page.mouse.move(690,220);await page.mouse.wheel(0,-1300);
@@ -174,7 +174,7 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     console.log('PASS close third-person view: mouse orbits idle body, movement turns toward velocity');
 
     await page.keyboard.press('v');
-    await page.waitForFunction(()=>{const d=window.__physioDebug;return d.preview.cinecam?.state.firstPerson&&d.preview.lastPose?.focusMode==='first-person'&&d.session.controller.cameraCoupled;},null,{timeout:45000});
+    await page.waitForFunction(()=>{const d=window.__physioDebug;return d.preview.cameraController?.state.firstPerson&&d.preview.lastPose?.focusMode==='first-person'&&d.session.controller.cameraCoupled;},null,{timeout:45000});
     await waitAligned();const fp0=await page.evaluate(snapshot);assert(fp0.visible&&fp0.first);
     // Camera and body stay rigid even while the physics session is paused.
     await page.evaluate(()=>window.__physioDebug.session.setRunning(false));await drag(165);await waitAligned();
@@ -191,7 +191,7 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     await moveCase('firstPersonRight',['d'],[1,0],'directional-gait',.75,0,true);
     await moveCase('firstPersonBack',['s'],[0,1],'directional-gait',0,.75,true);
     await page.keyboard.press('v');
-    await page.waitForFunction(()=>{const d=window.__physioDebug;return !d.preview.cinecam.state.firstPerson&&d.preview.lastPose?.reticleVisible===false&&!d.session.controller.cameraCoupled;},null,{timeout:45000});
+    await page.waitForFunction(()=>{const d=window.__physioDebug;return !d.preview.cameraController.state.firstPerson&&d.preview.lastPose?.reticleVisible===false&&!d.session.controller.cameraCoupled;},null,{timeout:45000});
     await page.evaluate(()=>window.__physioDebug.session.resetActor());
     await page.mouse.move(690,220);await page.mouse.wheel(0,1800);
     await page.waitForFunction(()=>{const d=window.__physioDebug;return d.preview.lastPose?.reticleVisible===true&&d.session.controller.cameraCoupled;},null,{timeout:45000,polling:'raf'});
@@ -208,14 +208,14 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     // zoom-distance flag, then remove the obstruction and verify relock.
     const obstacle=await page.evaluate(()=>{
       const d=window.__physioDebug,s=d.session,p=d.preview,scene=d.viewport3d.getPlugin('physio-scene');
-      const {focus}=p.lastPose,{yawRad:y,pitchRad:q}=p.cinecam.state;
+      const {focus}=p.lastPose,{yawRad:y,pitchRad:q}=p.cameraController.state;
       s.setGravity(0);const id=s.addProp('box'),body=s.getEntries().find(x=>x.id===id).entry.body;
       body.position.set(focus.x+Math.sin(y)*Math.cos(q)*1.45,focus.y+Math.sin(q)*1.45,focus.z+Math.cos(y)*Math.cos(q)*1.45);
       body.velocity.set(0,0,0);body.angularVelocity.set(0,0,0);body.wakeUp();scene.sync(0);
       const mesh=scene.obstacles.find(m=>m.userData.physioId===id);mesh.scale.setScalar(2);mesh.updateMatrixWorld(true);
       return id;
     });
-    await page.waitForFunction(()=>{const d=window.__physioDebug;return d.preview.cinecam.state.distanceM>3.5&&d.preview.lastPose?.reticleVisible===false&&!d.session.controller.cameraCoupled;},null,{timeout:45000,polling:'raf'});
+    await page.waitForFunction(()=>{const d=window.__physioDebug;return d.preview.cameraController.state.distanceM>3.5&&d.preview.lastPose?.reticleVisible===false&&!d.session.controller.cameraCoupled;},null,{timeout:45000,polling:'raf'});
     const blocked=await page.evaluate(snapshot);
     await page.evaluate(id=>{const s=window.__physioDebug.session;s.select(id);s.removeSelected();},obstacle);
     await page.waitForFunction(()=>{const d=window.__physioDebug;return d.preview.lastPose?.reticleVisible===true&&d.session.controller.cameraCoupled;},null,{timeout:45000,polling:'raf'});
@@ -232,18 +232,18 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     await page.locator('[data-preview-start]').click();
     await page.waitForFunction(()=>document.pointerLockElement===window.__physioDebug.viewport3d.canvas,null,{timeout:30000});
     async function lockedLook(){
-      const old=await page.evaluate(()=>window.__physioDebug.preview.cinecam.state.yawRad);
+      const old=await page.evaluate(()=>window.__physioDebug.preview.cameraController.state.yawRad);
       await page.evaluate(()=>{for(const dx of [0,95]){const e=new MouseEvent('mousemove',{bubbles:true});Object.defineProperties(e,{movementX:{value:dx},movementY:{value:0}});window.dispatchEvent(e);}});
-      await page.waitForFunction(old=>Math.abs(Math.atan2(Math.sin(window.__physioDebug.preview.cinecam.state.yawRad-old),Math.cos(window.__physioDebug.preview.cinecam.state.yawRad-old)))>.1,old,{timeout:15000});
+      await page.waitForFunction(old=>Math.abs(Math.atan2(Math.sin(window.__physioDebug.preview.cameraController.state.yawRad-old),Math.cos(window.__physioDebug.preview.cameraController.state.yawRad-old)))>.1,old,{timeout:15000});
       await waitAligned();
     }
     const locked0=await page.evaluate(snapshot);await lockedLook();const locked1=await page.evaluate(snapshot);
     assert(diff(locked1.actor.rotationY,locked0.actor.rotationY)>.1);
     await page.keyboard.down('d');
     try{await page.waitForFunction(pos=>{const d=window.__physioDebug,a=d.session.snapshot().actor,g=d.viewport3d.getPlugin('physio-scene').animation.gait;
-      return Math.hypot(a.position[0]-pos[0],a.position[2]-pos[2])>.15&&g?.strafeWeight>.6&&Math.abs(Math.atan2(Math.sin(a.rotationY-d.preview.cinecam.state.yawRad-Math.PI),Math.cos(a.rotationY-d.preview.cinecam.state.yawRad-Math.PI)))<.02;},locked1.actor.position,{timeout:45000,polling:'raf'});
+      return Math.hypot(a.position[0]-pos[0],a.position[2]-pos[2])>.15&&g?.strafeWeight>.6&&Math.abs(Math.atan2(Math.sin(a.rotationY-d.preview.cameraController.state.yawRad-Math.PI),Math.cos(a.rotationY-d.preview.cameraController.state.yawRad-Math.PI)))<.02;},locked1.actor.position,{timeout:45000,polling:'raf'});
     }finally{await page.keyboard.up('d');}
-    await page.keyboard.press('v');await page.waitForFunction(()=>window.__physioDebug.preview.cinecam.state.firstPerson,null,{timeout:45000});
+    await page.keyboard.press('v');await page.waitForFunction(()=>window.__physioDebug.preview.cameraController.state.firstPerson,null,{timeout:45000});
     await lockedLook();const lockedFp=await page.evaluate(snapshot);
     assert(lockedFp.first&&diff(lockedFp.actor.rotationY,lockedFp.yaw+Math.PI)<.02);
     log.pointerLock={active:true,thirdYawChange:diff(locked1.yaw,locked0.yaw),firstPersonBodyError:diff(lockedFp.actor.rotationY,lockedFp.yaw+Math.PI)};
@@ -262,11 +262,11 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     await page.locator('[data-preview-start]').tap();await page.waitForFunction(()=>window.__physioDebug.preview.controlling&&window.__physioDebug.session.controller.cameraCoupled,null,{timeout:45000});
     const cdp=await context.newCDPSession(page);
     async function swipe(){
-      const old=await page.evaluate(()=>window.__physioDebug.preview.cinecam.state.yawRad);
+      const old=await page.evaluate(()=>window.__physioDebug.preview.cameraController.state.yawRad);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:260,y:250,id:8}]});
       await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:345,y:260,id:8}]});
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-      await page.waitForFunction(old=>Math.abs(Math.atan2(Math.sin(window.__physioDebug.preview.cinecam.state.yawRad-old),Math.cos(window.__physioDebug.preview.cinecam.state.yawRad-old)))>.1,old,{timeout:45000});
+      await page.waitForFunction(old=>Math.abs(Math.atan2(Math.sin(window.__physioDebug.preview.cameraController.state.yawRad-old),Math.cos(window.__physioDebug.preview.cameraController.state.yawRad-old)))>.1,old,{timeout:45000});
       await waitAligned();
     }
     const mobile0=await page.evaluate(snapshot);await swipe();const mobile1=await page.evaluate(snapshot);
@@ -277,13 +277,13 @@ const ready=page=>page.waitForFunction(()=>window.__physioDebug?.viewport3d?.get
     // Интервальный поллинг: после нескольких WebGL-контекстов в одном браузере
     // RAF в эмулируемом мобильном контексте может душиться, и ожидание с
     // polling:'raf' не заметит уже переключённое состояние.
-    await page.waitForFunction(()=>window.__physioDebug.preview.cinecam.state.firstPerson,null,{timeout:45000,polling:500});
+    await page.waitForFunction(()=>window.__physioDebug.preview.cameraController.state.firstPerson,null,{timeout:45000,polling:500});
     const mobileFp0=await page.evaluate(snapshot);await swipe();const mobileFp1=await page.evaluate(snapshot);
     assert(diff(mobileFp1.yaw,mobileFp0.yaw)>.1&&diff(mobileFp1.actor.rotationY,mobileFp1.yaw+Math.PI)<.02);
     const button=await page.locator('[data-preview-touch] [data-move="right"]').boundingBox(),pos=mobileFp1.actor.position;
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:button.x+button.width/2,y:button.y+button.height/2,id:9}]});
     try{await page.waitForFunction(pos=>{const d=window.__physioDebug,a=d.session.snapshot().actor,g=d.viewport3d.getPlugin('physio-scene').animation.gait;
-      return Math.hypot(a.position[0]-pos[0],a.position[2]-pos[2])>.15&&g?.strafeWeight>.55&&Math.abs(Math.atan2(Math.sin(a.rotationY-d.preview.cinecam.state.yawRad-Math.PI),Math.cos(a.rotationY-d.preview.cinecam.state.yawRad-Math.PI)))<.02;},pos,{timeout:45000,polling:'raf'});
+      return Math.hypot(a.position[0]-pos[0],a.position[2]-pos[2])>.15&&g?.strafeWeight>.55&&Math.abs(Math.atan2(Math.sin(a.rotationY-d.preview.cameraController.state.yawRad-Math.PI),Math.cos(a.rotationY-d.preview.cameraController.state.yawRad-Math.PI)))<.02;},pos,{timeout:45000,polling:'raf'});
     }finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
     const mobileEnd=await page.evaluate(snapshot);
     log.touch={thirdYawChange:diff(mobile1.yaw,mobile0.yaw),firstYawChange:diff(mobileFp1.yaw,mobileFp0.yaw),

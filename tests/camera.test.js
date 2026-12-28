@@ -2,15 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CineCamInputController,
-  CineCam,
-  DEFAULT_CINECAM_CONFIG,
-  CineCamRig,
-  applyCineCamPose,
-  buildCineCamFirstPersonPose,
-  resolveCineCamConfig,
-  updateCineCamFov,
-} from 'fws-physio/cinecam';
+  CameraInputController,
+  Camera,
+  DEFAULT_CAMERA_CONFIG,
+  CameraRig,
+  applyCameraPose,
+  buildCameraFirstPersonPose,
+  resolveCameraConfig,
+  updateCameraFov,
+} from 'fws-physio/camera';
 
 function eventTarget() {
   const listeners = new Map();
@@ -25,25 +25,25 @@ function eventTarget() {
 }
 
 
-test('CineCam: штатная конфигурация сохраняет параметры камеры проекта', () => {
-  assert.equal(Object.isFrozen(DEFAULT_CINECAM_CONFIG), true);
-  assert.equal(Object.isFrozen(DEFAULT_CINECAM_CONFIG.framing), true);
-  assert.equal(DEFAULT_CINECAM_CONFIG.input.initialYawRad, Math.PI);
-  assert.equal(DEFAULT_CINECAM_CONFIG.input.initialPitchRad, 0.24);
-  assert.equal(DEFAULT_CINECAM_CONFIG.zoom.initialDistanceM, 3.1);
-  assert.equal(DEFAULT_CINECAM_CONFIG.zoom.minDistanceM, 0.85);
-  assert.equal(DEFAULT_CINECAM_CONFIG.zoom.maxDistanceM, 10.5);
-  assert.equal(DEFAULT_CINECAM_CONFIG.framing.noReticleFocusHeightScale, 0.9);
-  assert.equal(DEFAULT_CINECAM_CONFIG.framing.reticleHideDistanceM, undefined);
-  assert.equal(DEFAULT_CINECAM_CONFIG.movement.reticleHideDistanceM, 2.85);
-  const rig = new CineCamRig();
+test('Camera: штатная конфигурация сохраняет параметры камеры проекта', () => {
+  assert.equal(Object.isFrozen(DEFAULT_CAMERA_CONFIG), true);
+  assert.equal(Object.isFrozen(DEFAULT_CAMERA_CONFIG.framing), true);
+  assert.equal(DEFAULT_CAMERA_CONFIG.input.initialYawRad, Math.PI);
+  assert.equal(DEFAULT_CAMERA_CONFIG.input.initialPitchRad, 0.24);
+  assert.equal(DEFAULT_CAMERA_CONFIG.zoom.initialDistanceM, 3.1);
+  assert.equal(DEFAULT_CAMERA_CONFIG.zoom.minDistanceM, 0.85);
+  assert.equal(DEFAULT_CAMERA_CONFIG.zoom.maxDistanceM, 10.5);
+  assert.equal(DEFAULT_CAMERA_CONFIG.framing.noReticleFocusHeightScale, 0.9);
+  assert.equal(DEFAULT_CAMERA_CONFIG.framing.reticleHideDistanceM, undefined);
+  assert.equal(DEFAULT_CAMERA_CONFIG.movement.reticleHideDistanceM, 2.85);
+  const rig = new CameraRig();
   assert.equal(rig.appliedDistanceM, 3.1);
   assert.equal(rig.heightHoldDelaySec, 1.2);
   assert.equal(rig.fovSprintBoost, 4.5);
 });
 
-test('CineCam: секционные и совместимые плоские настройки объединяются с defaults', () => {
-  const config = resolveCineCamConfig({
+test('Camera: секционные и совместимые плоские настройки объединяются с defaults', () => {
+  const config = resolveCameraConfig({
     input: { mouseSensitivityRadPerPixel: 0.004 },
     zoom: { initialDistanceM: 4.2 },
     framing: { noReticleFocusHeightScale: 0.75 },
@@ -55,16 +55,16 @@ test('CineCam: секционные и совместимые плоские н�
   assert.equal(config.framing.noReticleFocusHeightScale, 0.75);
   assert.equal(config.height.holdDelaySec, 0.6);
   assert.equal(config.movement.reticleHideDistanceM, 2.1);
-  assert.equal(config.zoom.maxDistanceM, DEFAULT_CINECAM_CONFIG.zoom.maxDistanceM);
-  assert.equal(config.framing.shoulderOffsetCloseM, DEFAULT_CINECAM_CONFIG.framing.shoulderOffsetCloseM);
+  assert.equal(config.zoom.maxDistanceM, DEFAULT_CAMERA_CONFIG.zoom.maxDistanceM);
+  assert.equal(config.framing.shoulderOffsetCloseM, DEFAULT_CAMERA_CONFIG.framing.shoulderOffsetCloseM);
 
-  const rig = new CineCamRig({ config });
+  const rig = new CameraRig({ config });
   assert.equal(rig.appliedDistanceM, 4.2);
   assert.equal(rig.heightHoldDelaySec, 0.6);
   assert.equal(rig.noReticleFocusHeightScale, 0.75);
 });
 
-test('CineCam: pose переводится в сцену через масштаб, origin и наземный адаптер', () => {
+test('Camera: pose переводится в сцену через масштаб, origin и наземный адаптер', () => {
   const camera = {
     position: {
       x: 0, y: 0, z: 0,
@@ -76,7 +76,7 @@ test('CineCam: pose переводится в сцену через масшта
     cam: { x: 1, y: 1.4, z: -2 },
     focus: { x: 0.5, y: 1.2, z: -1 },
   };
-  assert.equal(applyCineCamPose(camera, pose, {
+  assert.equal(applyCameraPose(camera, pose, {
     unitsPerMeter: 10,
     worldOrigin: { x: 100, y: 20, z: -50 },
     groundHeightAtMeters: () => 1.2,
@@ -85,12 +85,12 @@ test('CineCam: pose переводится в сцену через масшта
   assert.deepEqual(camera.position, { x: 110, y: 35.2, z: -70, set: camera.position.set });
   assert.deepEqual(camera.target, { x: 105, y: 32, z: -60 });
 
-  const module = new CineCam({ camera });
+  const module = new Camera({ camera });
   assert.equal(module.applyPose({ cam: { x: NaN, y: 0, z: 0 }, focus: { x: 0, y: 0, z: 0 } }), false);
 });
 
-test('CineCam: режим первого лица использует общие настройки направления, eye-offset и FOV', () => {
-  const pose = buildCineCamFirstPersonPose(
+test('Camera: режим первого лица использует общие настройки направления, eye-offset и FOV', () => {
+  const pose = buildCameraFirstPersonPose(
     { x: 1, y: 1.65, z: 3 },
     0,
     0,
@@ -101,7 +101,7 @@ test('CineCam: режим первого лица использует общи�
   assert.ok(Math.abs(pose.cam.z - 2.895) < 1e-9);
   assert.ok(Math.abs(pose.focus.z - 1) < 1e-9);
   assert.equal(pose.fovSprintBoost, 4.5);
-  const rigidNosePose = buildCineCamFirstPersonPose(
+  const rigidNosePose = buildCameraFirstPersonPose(
     { x: 0, y: 1.64, z: 0 },
     0,
     0,
@@ -116,7 +116,7 @@ test('CineCam: режим первого лица использует общи�
     updates: 0,
     updateProjectionMatrix() { this.updates++; },
   };
-  assert.equal(updateCineCamFov(camera, 1 / 60, pose, 42, 5.5), true);
+  assert.equal(updateCameraFov(camera, 1 / 60, pose, 42, 5.5), true);
   assert.ok(camera.fov > 42 && camera.fov < 46.5);
   assert.equal(camera.updates, 1);
 });
@@ -127,7 +127,7 @@ test('camera input: автономный ввод использует наст�
   const documentTarget = eventTarget();
   documentTarget.pointerLockElement = null;
   const state = { yawRad: 0, pitchRad: 0, distanceM: 3.1, firstPerson: false, pointerLocked: false };
-  const input = new CineCamInputController({
+  const input = new CameraInputController({
     canvas,
     windowTarget,
     documentTarget,
@@ -154,19 +154,19 @@ test('camera input: автономный ввод использует наст�
 });
 
 test('Physio exports the same camera from its dedicated and engine entrypoints', async () => {
-  const camera = await import('fws-physio/cinecam');
+  const camera = await import('fws-physio/camera');
   const engine = await import('fws-physio/engine');
-  assert.equal(camera.default, camera.CineCam);
-  assert.equal(camera.CineCam, engine.CineCam);
-  assert.equal(camera.CineCamRig, engine.CineCamRig);
-  assert.equal(typeof camera.applyCineCamBodyHeight, 'function');
+  assert.equal(camera.default, camera.Camera);
+  assert.equal(camera.Camera, engine.Camera);
+  assert.equal(camera.CameraRig, engine.CameraRig);
+  assert.equal(typeof camera.applyCameraBodyHeight, 'function');
 });
 
 test('camera drag fallback starts only on canvas and stops on release or blur', () => {
   const canvas=eventTarget(),win=eventTarget(),doc=eventTarget();
   doc.pointerLockElement=null;
   const state={yawRad:0,pitchRad:0,distanceM:3.1,firstPerson:false,pointerLocked:false};
-  const input=new CineCamInputController({canvas,windowTarget:win,documentTarget:doc,state,
+  const input=new CameraInputController({canvas,windowTarget:win,documentTarget:doc,state,
     config:{input:{mouseSensitivityRadPerPixel:.01}}});
   assert.equal(input.requestPointerLock(),false,'absence of pointer lock is reported');
   win.dispatch('mousemove',{buttons:1,movementX:10,movementY:0});assert.equal(state.yawRad,0);
@@ -181,14 +181,14 @@ test('late successful pointer capture is released after camera input disposal', 
   const canvas=eventTarget(),win=eventTarget(),doc=eventTarget();let resolve,exited=0;
   doc.pointerLockElement=null;doc.exitPointerLock=()=>{doc.pointerLockElement=null;exited++;};
   canvas.requestPointerLock=()=>new Promise(done=>{resolve=done;});
-  const input=new CineCamInputController({canvas,windowTarget:win,documentTarget:doc});
+  const input=new CameraInputController({canvas,windowTarget:win,documentTarget:doc});
   assert.equal(input.requestPointerLock(),true);input.dispose();
   doc.pointerLockElement=canvas;resolve();await new Promise(done=>setTimeout(done,0));
   assert.equal(exited,1);assert.equal(doc.pointerLockElement,null);
 });
 
 test('live camera config updates the rig and its mouse input together', () => {
-  const camera=new CineCam();
+  const camera=new Camera();
   camera.setConfig({input:{mouseSensitivityRadPerPixel:.007},zoom:{maxDistanceM:8},height:{bodyHeightM:1.6}});
   assert.equal(camera.rig.bodyHeightM,1.6);
   assert.equal(camera.input.config.input.mouseSensitivityRadPerPixel,.007);

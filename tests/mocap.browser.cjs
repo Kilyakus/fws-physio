@@ -50,7 +50,7 @@ const source=(frame,text)=>frame.animation.sources.some(s=>typeof s==='string'?s
     const head=s.mannequin.getObjectByName('Head'),foot=s.mannequin.getObjectByName('footL');
     return {headY:head.getWorldPosition(new t.Vector3()).y,leg:s.mannequin.getObjectByName('thighL').quaternion.toArray(),
       footScreenY:foot.getWorldPosition(new t.Vector3()).project(window.__physioDebug.viewport3d.camera).y};});
-  assert(stand.footScreenY>-.98,'default CineCam should show the feet');
+  assert(stand.footScreenY>-.98,'default Camera should show the feet');
   let start=await mark();await page.keyboard.down('w');let walk=await waitSamples(start,'mocap-gait','CMU 08_01');await page.keyboard.up('w');
   assert(variation(walk,'thigh')>.07&&variation(walk,'knee')>.04,'captured walk must move thigh and knee');
   assert(walk.some(f=>delta(f.position,walk[0].position)>.10),'walk moves physics');
@@ -95,7 +95,7 @@ const source=(frame,text)=>frame.animation.sources.some(s=>typeof s==='string'?s
   assert.equal(await page.evaluate(()=>window.__physioDebug.exchange.channel('display').value.animationGait),'auto');
   assert.deepEqual(errors,[]);if(process.env.MOCAP_TRACE_FILE)writeFileSync(process.env.MOCAP_TRACE_FILE,JSON.stringify(log,null,2));
   console.log('PASS gameplay: CMU walk/run/jump + landing, FBX crouch/stride; real physical movement and skeletal rotations');
-  console.log('PASS all four source selections through UI change the animated bones; default CineCam shows feet');
+  console.log('PASS all four source selections through UI change the animated bones; default Camera shows feet');
   console.log(JSON.stringify(log,null,2));
  }finally{await browser?.close();await server?.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

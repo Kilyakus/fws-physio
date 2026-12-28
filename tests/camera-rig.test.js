@@ -1,7 +1,7 @@
 // Camera rig regressions adapted from Rephlexia Studio; exercised against the Physio public API.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CineCamRig } from 'fws-physio/cinecam';
+import { CameraRig } from 'fws-physio/camera';
 
 // Базовый ввод камеры: персонаж стоит в начале координат, камера за спиной
 // (facingYaw = yaw + π — персонаж НЕ смотрит в камеру)
@@ -25,7 +25,7 @@ function baseInput(over = {}) {
 }
 
 function makeRig(over = {}) {
-  const rig = new CineCamRig(over);
+  const rig = new CameraRig(over);
   rig.reset(0, 0, 0, 3.1);
   return rig;
 }
@@ -64,7 +64,7 @@ test('камера GTA V: мелкий подъём (< 1/4 роста) выде�
     Math.abs(out.anchorYM - 0.3) < 0.03,
     `после задержки камера догоняет новую высоту (anchor=${rig.anchorYM})`
   );
-  // Обновлённый CineCam держит дальний фокус у шеи и добавляет GTA-сдвиг вверх.
+  // Обновлённый Camera держит дальний фокус у шеи и добавляет GTA-сдвиг вверх.
   assert.ok(Math.abs(out.focus.y - (out.anchorYM + rig.neckRelStandM + rig.farOffsetUpM)) < 0.08,
     `фокус у шеи с дальним сдвигом (${out.focus.y})`);
 });
@@ -356,7 +356,7 @@ test('камера GTA V: спринт растягивает штангу и д
 });
 
 test('камера GTA V: невалидный yaw сохраняет последний конечный курс, а не сбрасывается к нулю', () => {
-  const rig = new CineCamRig({ initialDistanceM: 3.1 });
+  const rig = new CameraRig({ initialDistanceM: 3.1 });
   rig.reset(0, 0, 0, 3.1, Math.PI, 0.24);
   const valid = rig.update(1 / 60, baseInput({ yaw: Math.PI, pitch: 0.24 }));
   const invalid = rig.update(1 / 60, baseInput({ yaw: Number.NaN, pitch: Number.NaN }));

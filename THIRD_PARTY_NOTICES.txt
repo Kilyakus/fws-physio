@@ -1,7 +1,7 @@
 FWS PHYSIO — THIRD-PARTY NOTICES
 
 
-CineCam перенесена из Morphia Studio; её реализация основана на камере
+Camera перенесена из Morphia Studio; её реализация основана на камере
 Rephlexia Studio 4.0.055. Сам Physio помечен UNLICENSED: наличие исходников
 или технического API само по себе не предоставляет дополнительных прав.
 

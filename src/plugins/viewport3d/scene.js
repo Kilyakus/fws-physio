@@ -401,7 +401,7 @@ export function createPhysioScenePlugin({inputRoot=null,inputEngine=null,isInput
       raycaster.setFromCamera(pointer,camera);return true;
     }
     canvas.addEventListener('pointerdown',event=>{
-      // In game a normal drag belongs to CineCam; Shift+drag picks objects.
+      // In game a normal drag belongs to Camera; Shift+drag picks objects.
       if(event.button!==0||activePointer||(isControlling()&&!event.shiftKey&&canvas.ownerDocument.pointerLockElement)||!setPointer(event))return;
       const hit=raycaster.intersectObjects([...rendered.values()].map(x=>x.mesh),true)[0];
       // Skinned mannequin meshes do not raycast reliably (bind-pose geometry

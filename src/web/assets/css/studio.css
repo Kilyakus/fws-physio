@@ -35,21 +35,6 @@
 .b-app.is-preview .physio-viewport .v3d-mode-host{max-width:none;flex:1 1 auto}.b-app.is-preview .v3d-mode-select .prep-select-trigger{height:34px;background:#28291feb;border:1px solid #76735e;color:#efeee4}
 .preview-exit{position:absolute;right:12px;top:11px;z-index:16;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:5px 10px;border:1px solid #76735e;border-radius:4px;background:#28291feb;color:#f0efe6;font-size:10px;font-weight:750}
 .preview-exit:hover{background:#4a4a39}.preview-exit kbd{padding:2px 4px;border-radius:3px;background:#565647;color:#e8e8db;font:700 9px Manrope,Arial,sans-serif}
-/* The existing Rephlexia play reticle, copied without changing its appearance. */
-.b-play-reticle {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  margin-left: -3px;
-  margin-top: -3px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.65);
-  box-shadow: 0 0 6px rgba(0, 0, 0, 0.65);
-  pointer-events: none;
-}
-.physio-viewport .b-play-reticle{z-index:8}
 .preview-touch{display:none;position:absolute;inset:0;z-index:12;pointer-events:none;touch-action:none}.preview-touch-movement,.preview-touch-actions{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));pointer-events:auto}
 .preview-touch-movement{left:max(16px,env(safe-area-inset-left));display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px);gap:5px}
 .preview-touch-actions{right:max(16px,env(safe-area-inset-right));display:grid;grid-template-columns:repeat(2,54px);gap:5px;justify-items:stretch}

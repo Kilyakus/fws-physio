@@ -1,3 +1,4 @@
+import {createCrosshair} from 'framework-preparatorio/crosshair';
 import { Camera, applyCameraBodyHeight, resolveCameraConfig } from 'fws-physio/camera';
 import {clamp, wrapAngle} from '../engine/math/scalar.js';
 
@@ -31,7 +32,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
   const abort=new AbortController(),{signal}=abort;
   const exit=node.querySelector('[data-preview-exit]');
   let hintText='ЛКМ — обзор или перетаскивание предметов · колёсико — масштаб';
-  const reticle=node.querySelector('[data-preview-reticle]'),touch=node.querySelector('[data-preview-touch]');
+  const crosshair=createCrosshair({element:node.querySelector('[data-preview-reticle]'),zIndex:8}),touch=node.querySelector('[data-preview-touch]');
   const touchButtons=[...touch.querySelectorAll('button')],raycaster=new THREE.Raycaster();
   let mode=modes.value.mode,previewing=false,disposed=false,cameraController=null,lastPose=null,editorView=null;
   let previousMode='view',wasPaused=false,sprint=0,touchPointer=null;
@@ -57,13 +58,13 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     startButton.title=startButton.disabled?'Для запуска необходимы 3D-сцена, физика и управление':'Запустить игровой просмотр';
     exit.hidden=!previewing;touch.hidden=!controlling();
     node.dataset.previewMode=previewing?mode:'editor';
-    if(!previewing){hintText='ЛКМ — обзор или перетаскивание предметов · колёсико — масштаб';reticle.hidden=true;return;}
+    if(!previewing){hintText='ЛКМ — обзор или перетаскивание предметов · колёсико — масштаб';crosshair.setVisible(false);return;}
     const active=controlling(),capture=locked();
     setText(exit.querySelector('span'),capture?'Освободить курсор':'Вернуться в редактор');
     exit.setAttribute('aria-label',capture?'Освободить курсор: Escape':'Вернуться в редактор: Escape');
     if(!active){
       hintText='Просмотр сцены · выберите «Управление», чтобы вернуться к персонажу · Esc — редактор';
-      reticle.hidden=true;
+      crosshair.setVisible(false);
     }else if(!state.running){
       hintText='Симуляция на паузе · движение остановлено · Esc — курсор / редактор';
     }else{
@@ -128,7 +129,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     const old=cameraController;cameraController=null;lastPose=null;
     session.setCameraView({reticleVisible:false,firstPerson:false});
     old?.exitPointerLock();old?.dispose();
-    restoreEditorView();reticle.hidden=true;
+    restoreEditorView();crosshair.setVisible(false);
   }
   function setMode(next){
     if(next!=='view'&&next!=='character')return false;
@@ -167,7 +168,7 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
     }
     // The gameplay view uses Physio Camera's own FOV baseline, not the
     // arbitrary editor viewport lens. The editor lens is restored on exit.
-    cameraController.updateFov(safe,pose,cameraController.config.projection.baseFovDeg);lastPose=pose;reticle.hidden=pose.reticleVisible===false;
+    cameraController.updateFov(safe,pose,cameraController.config.projection.baseFovDeg);lastPose=pose;crosshair.update(pose);
   }
   function toggleFirstPerson(){
     if(!controlling())return false;
@@ -269,5 +270,5 @@ export function createStudioPreview({studio,layouts,node,viewport,orbit,modes,se
   return Object.freeze({start,stop,setMode,update,syncControl,toggleFirstPerson,reconcileAvailability,
     get hint(){return hintText;},get active(){return previewing;},get controlling(){return controlling();},get cameraActive(){return controlling();},
     get cameraController(){return cameraController;},get lastPose(){return lastPose;},get mode(){return mode;},
-    dispose(){if(disposed)return false;if(previewing)stop({focus:false});disposed=true;abort.abort();offSession();stopTouch();return true;}});
+    dispose(){if(disposed)return false;if(previewing)stop({focus:false});disposed=true;crosshair.dispose();abort.abort();offSession();stopTouch();return true;}});
 }

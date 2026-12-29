@@ -12,5 +12,5 @@ export default defineConfig(({mode})=>({
   server:{host:'0.0.0.0',port:freshPort(5300),strictPort:false,allowedHosts:true,headers:{'Cache-Control':'no-store'}},
   preview:{host:'0.0.0.0',port:freshPort(4300),strictPort:false,allowedHosts:true,headers:{'Cache-Control':'no-store'}},
   resolve:{dedupe:['three','uix-preparatorio','framework-preparatorio','cannon-es']},
-  build:{outDir:fileURLToPath(new URL(mode==='standalone'?'./standalone/':'./dist/',import.meta.url)),emptyOutDir:true},
+  build:{target:'esnext',outDir:fileURLToPath(new URL(mode==='standalone'?'./standalone/':'./dist/',import.meta.url)),emptyOutDir:true},
 }));

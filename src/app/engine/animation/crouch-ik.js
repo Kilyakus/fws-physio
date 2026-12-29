@@ -13,7 +13,7 @@ function aimBone(bone,current,desired){
 /** Preserve each source foot target and knee bend, while solving for the
  * actual target avatar's thigh and shin lengths. This is visual skeletal IK;
  * the physical root and the animation's time are never changed. */
-export function solveCrouchLegs(rig,root,legs,scale=1,weight=1,worldTargets=null){
+export function solveCrouchLegs(rig,root,legs,scale=1,weight=1,worldTargets=null,guideYaw=0){
  if(!legs||weight<=0)return;root.updateMatrixWorld(true);const rootQ=root.getWorldQuaternion(new THREE.Quaternion());
  for(const side of ['left','right']){
   const upper=node(rig,side+'UpperLeg'),lower=node(rig,side+'LowerLeg'),foot=node(rig,side+'Foot'),sample=legs[side];if(!upper||!lower||!foot||!sample)continue;
@@ -27,12 +27,25 @@ export function solveCrouchLegs(rig,root,legs,scale=1,weight=1,worldTargets=null
   if(worldTargets){
    // Keep the bend in the body's forward hemisphere even when the foot
    // travels across the hip-knee axis during a quick turn.
-   const forward=new THREE.Vector3(0,0,1).applyQuaternion(rootQ);
+   const forward=new THREE.Vector3(Math.sin(guideYaw),0,Math.cos(guideYaw)).applyQuaternion(rootQ);
    forward.addScaledVector(target,-forward.dot(target));
    if(forward.lengthSq()>1e-8){forward.normalize();const minForward=.25*guide.length(),actual=guide.dot(forward);if(actual<minForward)guide.addScaledVector(forward,minForward-actual);}
   }
   if(guide.lengthSq()<1e-10)continue;guide.normalize();
   const along=(L1*L1-L2*L2+len*len)/(2*len),height=Math.sqrt(Math.max(0,L1*L1-along*along));
+  // Intersect the two-link knee circle with the support plane. Choose the
+  // outward branch so the resting knee does not fold across the other shin.
+  if(sample.load>0&&height>1e-6){
+   const down=new THREE.Vector3(0,-1,0);down.addScaledVector(target,-down.dot(target));
+   if(down.lengthSq()>1e-6){
+    down.normalize();
+    const k=THREE.MathUtils.clamp((sample.kneeY-hip.y-target.y*along)/(height*down.y),-1,1);
+    const out=new THREE.Vector3().crossVectors(target,down).normalize();
+    const lateral=new THREE.Vector3(sample.sign,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),guideYaw).applyQuaternion(rootQ);
+    if(out.dot(lateral)<0)out.negate();
+    guide.lerp(down.multiplyScalar(k).addScaledVector(out,Math.sqrt(1-k*k)),sample.load).normalize();
+   }
+  }
   const goalKnee=hip.clone().addScaledVector(target,along).addScaledVector(guide,height),goalFoot=hip.clone().addScaledVector(target,len);
   const footWorld=worldTargets?.[side]?.quaternion?.clone()??foot.getWorldQuaternion(new THREE.Quaternion());
   aimBone(upper,knee.sub(hip),goalKnee.clone().sub(hip));

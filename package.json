@@ -1,6 +1,6 @@
 {
   "name": "fws-physio",
-  "version": "0.7.1",
+  "version": "0.7.13",
   "description": "Physio: независимый физический движок, управление персонажами и студия",
   "type": "module",
   "license": "UNLICENSED",
@@ -69,12 +69,12 @@
   },
   "devDependencies": {
     "character-mannequin": "git+ssh://git@github.com/Kilyakus/character-mannequin.git",
-    "electron": "45.8.2",
     "playwright": "1.66.1",
     "three": "0.186.1",
     "uix-preparatorio": "git+ssh://git@github.com/Kilyakus/uix-preparatorio.git",
-    "vite": "^7.3.8",
-    "vite-plugin-singlefile": "2.3.0"
+    "vite": "7.3.7",
+    "vite-plugin-singlefile": "2.3.0",
+    "electron": "45.8.2"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,

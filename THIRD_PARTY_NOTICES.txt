@@ -346,3 +346,8 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
+
+Nara Motion — https://github.com/Mateus-Az/nara-motion @ 0d68cd70011d4cd627dd7264b7ff7136e3696755
+Source: Apache-2.0, see licenses/nara/LICENSE and licenses/nara/NOTICE.
+Physio uses the crouch animation and transitions only. Modified: host translation, support timing, retargeting, arm filtering, precomputed body sections and shoe calibration; omitted rendering, weapons and other unused components.
+Motion data: 44 CMU crouch takes and three Male1 ACCAD transition/stand takes, losslessly repacked. Data is not licensed under Apache-2.0. CMU data may be included in products but must not be resold separately. ACCAD data: CC BY 3.0. See licenses/nara/NOTICE for credits and source links.

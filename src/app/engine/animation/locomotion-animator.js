@@ -1,13 +1,10 @@
 import * as THREE from 'three';
 import { CORE_BONES } from './pose-rig.js';
-import { MocapPlayer } from './mocap-player.js';
-import { solveCrouchLegs, orientCrouchLegs, CROUCH_LATERAL_STRIDE } from './crouch-ik.js';
-import { CrouchFooting } from './crouch-footing.js';
+import {NaraDriver} from './nara/driver.js';
 import { ResonanceAnimator } from './resonance/animator.js';
 import { blendToIdle } from './resonance/preview.js';
 import {clamp} from '../math/scalar.js';
 
-const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const positionOf=(rig,name)=>rig?.bones?.get(name)??rig?.vrm?.humanoid?.getNormalizedBoneNode(name)??null;
 const speedOf=s=>Math.hypot((s.moveVel?.x??0)+(s.vel?.x??0),(s.moveVel?.z??0)+(s.vel?.z??0));
 
@@ -53,42 +50,19 @@ function ordered(pose){
   for(const [name,angle] of Object.entries(pose.bones??{}))if(!Object.hasOwn(bones,name))bones[name]=angle;
   return {...pose,bones};
 }
-function copyLegs(legs){
-  if(!legs)return null;const out={};for(const side of ['left','right']){
-    const s=legs[side];if(s)out[side]={knee:[...s.knee],foot:[...s.foot],contact:s.contact};
-  }return out;
-}
-function blendLegs(a,b,t){
-  if(!a||!b)return b;const out={};for(const side of ['left','right']){
-    if(!a[side]||!b[side]){out[side]=b[side];continue;}
-    out[side]={contact:b[side].contact};for(const n of ['knee','foot'])out[side][n]=b[side][n].map((v,i)=>THREE.MathUtils.lerp(a[side][n][i],v,t));
-  }return out;
-}
-
-/**
- * Retarget the actual CMU gait/jump and sampled FBX crouches to a
- * humanoid PoseRig. Physics remains the sole owner of root position/rotation.
- *
- * update(dt, state, options) reads the Physio LocomotionState (position,
- * moveVel, vel, vy, grounded, groundY, landDip) and options {crouching,
- * prone, running}. The root must be positioned by the caller first. It only
- * writes bone transforms; a supplied ground sampler is in world metres.
- * `forcedGait` may be walk/jog/run/sprint for explicit selection, otherwise
- * the same source clips are blended by physical speed. Hosts
- * can also supply {cameraCoupled, backwardInput} for its reversed crouch walk.
- */
 export class MocapLocomotionAnimator {
   constructor({root,rig,groundAt,measureLowestPoint=measureSkinnedLowestPoint}={}) {
     if(!root?.updateWorldMatrix || !rig?.apply || !rig?.reset)throw new TypeError('Mocap animation needs a Three.js root and a PoseRig');
     this.root=root;this.rig=rig;this.groundAt=groundAt;this.measureLowestPoint=measureLowestPoint;
     this.resonance=new ResonanceAnimator({root,rig,groundAt});
-    this.crouchMix=0;this.proneMix=0;this.phase=0;this.crouchPlayer=null;this.captured=null;
-    this.transition=null;this.footing=null;this.crouchStrideDirection=null;this.previousRoot=null;
+    this.nara=null;
+    this.crouchMix=0;this.proneMix=0;this.phase=0;
+    this.previousRoot=null;
     this.lastState=Object.freeze({mode:'idle',sources:[],phase:0});
   }
   reset(){
-    this.resonance.reset();this.crouchMix=this.proneMix=this.phase=0;
-    this.crouchPlayer=this.captured=this.transition=this.footing=this.crouchStrideDirection=this.previousRoot=null;
+    this.nara?.reset();this.resonance.reset();this.crouchMix=this.proneMix=this.phase=0;
+    this.previousRoot=null;
     this.rig.reset();this.lastState=Object.freeze({mode:'idle',sources:[],phase:0});
   }
   update(delta,state,{crouching=false,prone=false,running=false,forcedGait=null,cameraCoupled=false,backwardInput=false}={}){
@@ -101,7 +75,6 @@ export class MocapLocomotionAnimator {
     const dt=clamp(Number.isFinite(delta)?delta:0,0,.1),grounded=!!state.grounded,speed=speedOf(state),moving=speed>.08;
     const wantCrouch=grounded&&crouching&&!prone,wantProne=grounded&&prone;
     const toward=(v,target,rate)=>clamp(v+clamp(target-v,-dt*rate,dt*rate),0,1);
-    this.crouchMix=toward(this.crouchMix,wantCrouch?1:0,grounded?4:6);
     this.proneMix=toward(this.proneMix,wantProne?1:0,grounded?4:6);
     this.phase+=dt*8.5;
 
@@ -109,81 +82,29 @@ export class MocapLocomotionAnimator {
     // Walking without Shift holds the captured walk. With Shift the original
     // Gait blending follows actual speed and leg length.
     const motionState={...state,walking:grounded&&!running&&!crouching&&!prone};
-    let pose=this.resonance.apply(base,dt,motionState,{combat:false,clip:forcedGait});
-    let legs=null,legScale=1,source=null;
-    if(wantCrouch){
-      const id=moving?'mocap-crouch-walk':'mocap-crouch-idle';
-      if(this.crouchPlayer?.id!==id){
-        if(this.captured)this.transition={from:this.captured.pose,legs:this.captured.legs,time:0};
-        this.crouchPlayer=new MocapPlayer({id,root:this.root,rig:this.rig});
-        this.footing=null;this.crouchStrideDirection=null;
-      }
-      let advance=dt*1.1;
-      if(moving){
-        const data=this.crouchPlayer.data,nominal=data.rootTravel*this.crouchPlayer.legScale/this.crouchPlayer.clip.duration;
-        const vx=(state.moveVel.x??0)+(state.vel.x??0),vz=(state.moveVel.z??0)+(state.vel.z??0);
-        // The sampled crouch cycle is reversed for S while aiming and
-        // eases the foot-path direction through sharp momentum changes.
-        const reverse=!!cameraCoupled&&!!backwardInput,sign=reverse?-1:1;
-        const target=Math.atan2(vx*sign,vz*sign),prior=this.crouchStrideDirection?.angle;
-        const turn=Number.isFinite(prior)?Math.atan2(Math.sin(target-prior),Math.cos(target-prior)):0;
-        const angle=Number.isFinite(prior)?prior+clamp(turn,-8*dt,8*dt):target;
-        this.crouchStrideDirection={angle,moveVel:{x:Math.sin(angle),z:Math.cos(angle)}};
-        const direction=this.crouchStrideDirection.moveVel;
-        const local=new THREE.Vector3(direction.x,0,direction.z).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()).invert());
-        const stride=1-(1-CROUCH_LATERAL_STRIDE)*clamp(Math.abs(local.x),0,1);
-        advance=dt*clamp(speed/Math.max(nominal*stride,.001),0,3)*sign;
-      }
-      let capturedPose=this.crouchPlayer.apply(base,advance);
-      legs=copyLegs(this.crouchPlayer.sampledLegs);legScale=this.crouchPlayer.legScale;
-      if(this.transition){
-        this.transition.time=Math.min(.25,this.transition.time+dt);
-        const t=smooth(this.transition.time/.25);
-        capturedPose=blendToIdle(this.transition.from,capturedPose,t);legs=blendLegs(this.transition.legs,legs,t);
-        if(t>=1)this.transition=null;
-      }
-      this.captured={pose:capturedPose,legs:copyLegs(legs),legScale};
-      source=id.slice('mocap-'.length);
-    } else if(this.captured&&this.crouchMix>0){
-      legs=this.captured.legs;legScale=this.captured.legScale;
-    }
-    if(this.captured&&this.crouchMix>0)pose=blendToIdle(pose,this.captured.pose,this.crouchMix);
-    if(this.crouchMix<=0&&!wantCrouch){this.captured=this.transition=this.footing=this.crouchStrideDirection=null;this.crouchPlayer=null;}
+    const floor=Number.isFinite(state.groundY)?state.groundY:0;
+    if(wantCrouch&&!this.nara)this.nara=new NaraDriver(this.root,this.rig);
+    if(this.nara&&(wantCrouch||this.nara.active)&&grounded&&!prone){
+      this.nara.step(dt,wantCrouch,floor);
+      if(!wantCrouch&&this.nara.phase===0)this.nara.reset();
+    }else this.nara?.reset();
+    this.crouchMix=this.nara?.active?THREE.MathUtils.smoothstep(this.nara.phase,0,.38):0;
+    const source=moving?'crouch-walk':'crouch-idle';
+    let pose=this.crouchMix===1?base:this.resonance.apply(base,dt,motionState,{combat:false,clip:forcedGait});
     if(this.proneMix>0)pose=blendToIdle(pose,pronePose(this.rig.signs,this.phase,moving),this.proneMix);
     this.rig.apply(ordered(pose));
 
-    // Captured FBX foot targets are retargeted to the actual thigh/shin
-    // lengths. Root translation stays physical, not the source FBX travel.
-    const strideState=this.crouchStrideDirection??state;
-    const strideWeight=this.transition?smooth(this.transition.time/.25):1;
-    if(legs&&this.crouchMix>0&&this.proneMix<.99){
-      const oriented=wantCrouch&&moving?orientCrouchLegs(legs,this.root,strideState,false,strideWeight):legs;
-      solveCrouchLegs(this.rig,this.root,oriented,legScale,this.crouchMix*(1-this.proneMix));
-    }
-    const floor=Number.isFinite(state.groundY)?state.groundY:0;
     const gait=this.resonance.player._gait,cycle=((gait?.cyc??0)%1+1)%1;
     // Respect the source heel-contact intervals: a running flight phase may
     // legitimately lift both feet, while a planted stride must touch ground.
     const gaitContact=!!(gait?.w>0&&(cycle<(gait.dutyF?.[0]??gait.duty)||
       (cycle+.5)%1<(gait.dutyF?.[1]??gait.duty)));
+    if(this.crouchMix>0)this.nara.apply(this.crouchMix);
     if(grounded&&typeof this.measureLowestPoint==='function'){
       const isContact=wantCrouch||this.crouchMix>.01||this.proneMix>.01||!moving||gaitContact;
       const lowest=this.measureLowestPoint(this.root,{step:isContact?8:32});
       if(Number.isFinite(lowest)&&(isContact||lowest<floor))this.#adjustHipsY(floor-lowest);
     }
-    if(wantCrouch&&moving&&legs&&this.crouchMix>.98&&this.proneMix<.01){
-      if(!this.footing)this.footing=new CrouchFooting({root:this.root,rig:this.rig});
-      const oriented=orientCrouchLegs(legs,this.root,strideState,false,strideWeight);
-      const targets=this.footing.update({legs:oriented,dt,floor,groundAt:this.groundAt});
-      solveCrouchLegs(this.rig,this.root,oriented,legScale,this.crouchMix,targets);
-      // Foot-lock IK can rotate a sole below the plane after the first floor
-      // correction. Recheck the final skinned pose and lift only penetrations;
-      // never snap a legitimately lifted foot down or move the physics root.
-      if(typeof this.measureLowestPoint==='function'){
-        const lowest=this.measureLowestPoint(this.root,{step:8});
-        if(Number.isFinite(lowest)&&lowest<floor)this.#adjustHipsY(floor-lowest);
-      }
-    } else this.footing=null;
     this.root.updateWorldMatrix(true,true);
 
     const g=this.resonance.player._gait;
@@ -194,13 +115,13 @@ export class MocapLocomotionAnimator {
     const gaitInfo=Object.freeze({
       forward:moving?(vx*Math.sin(yaw)+vz*Math.cos(yaw))/speed:0,
       right:moving?(-vx*Math.cos(yaw)+vz*Math.sin(yaw))/speed:0,
-      backwardWeight:g?.backW??0,strafeWeight:g?.strafeW??0,captured:!!g?.mc,
+      backwardWeight:g?.backW??0,strafeWeight:g?.strafeW??0,captured:wantCrouch||!!g?.mc,
     });
     const mode=wantProne?'prone-procedural':wantCrouch?source:!grounded?'mocap-jump':
       this.resonance.landT>0?'mocap-land':moving?(g?.mc?'mocap-gait':'directional-gait'):'idle';
-    const sources=wantProne?[]:wantCrouch?[source]:!grounded||this.resonance.landT>0?['jump']:
+    const sources=wantProne?[]:wantCrouch?['nara-motion',this.nara.matcher.state.clip]:!grounded||this.resonance.landT>0?['jump']:
       moving&&g?.mc?.W?g.mc.W.filter(([,weight])=>weight>1e-4).map(([clip,weight])=>({source:clip.src,weight})):[];
-    this.lastState=Object.freeze({mode,sources,phase:wantCrouch?(this.crouchPlayer?.time??0)/(this.crouchPlayer?.clip.duration??1):g?.cyc??0,
+    this.lastState=Object.freeze({mode,sources,phase:wantCrouch?this.nara.matcher.cursor/60:g?.cyc??0,
       crouchMix:this.crouchMix,proneMix:this.proneMix,speed,grounded,gait:gaitInfo});
     return this.lastState;
   }

@@ -115,40 +115,40 @@ await test('CMU jump flight samples change the animated knees and never move the
   assert(Math.abs(pose.bones.leftLowerLeg[0]-expected)<1e-9);
 });
 
-await test('FBX-derived crouch idle/walk animate the actual rig, use IK and keep soles on the floor',()=>{
+await test('Nara matched crouch idle/walk animate the actual rig, use IK and keep soles on the floor',()=>{
   const f=fixture({ground:true});tick(f,20);const idleHead=f.rig.bones.get('head').getWorldPosition(new THREE.Vector3()).y;
   const standing=localQ(f,'leftUpperLeg');tick(f,28,{crouching:true});
   assert.equal(f.animator.lastState.mode,'crouch-idle');assert.equal(f.animator.lastState.crouchMix,1);
   assert(localQ(f,'leftUpperLeg').angleTo(standing)>.25);
   assert(f.rig.bones.get('head').getWorldPosition(new THREE.Vector3()).y<idleHead-.2);
   assert(Math.abs(measureSkinnedLowestPoint(f.root,{step:1}))<.015);
-  const before=localQ(f,'leftUpperLeg');tick(f,26,{crouching:true},1.1);
-  assert.equal(f.animator.lastState.mode,'crouch-walk');assert.equal(f.animator.crouchPlayer.data,mocapData('crouch-walk'));
-  assert(localQ(f,'leftUpperLeg').angleTo(before)>.1);
+  const before=localQ(f,'leftUpperLeg');let excursion=0;for(let i=0;i<26;i++){tick(f,1,{crouching:true},1.1);excursion=Math.max(excursion,localQ(f,'leftUpperLeg').angleTo(before));}
+  assert.equal(f.animator.lastState.mode,'crouch-walk');assert.equal(f.animator.lastState.sources[0],'nara-motion');
+  assert(excursion>.1);
   assert(Math.abs(measureSkinnedLowestPoint(f.root,{step:1}))<.08);
   const p=new MocapPlayer({id:'mocap-crouch-idle',root:f.root,rig:f.rig}),pose=p.apply({bones:{}},0);
   const e=pose.bones.hips.map(THREE.MathUtils.degToRad),actual=new THREE.Quaternion().setFromEuler(new THREE.Euler(...e,'YXZ'));
   const source=new THREE.Quaternion().fromArray(mocapData('crouch-idle').channels.hips[0]).normalize();
   assert(actual.angleTo(source)<1e-6,'the FBX channel quaternion must actually be sampled');
-  tick(f,25,{},0);assert.equal(f.animator.lastState.crouchMix,0);
+  tick(f,33,{},0);assert.equal(f.animator.lastState.crouchMix,0);
   tick(f,25,{prone:true});assert.equal(f.animator.lastState.mode,'prone-procedural');assert.deepEqual(f.animator.lastState.sources,[]);
 });
 
-await test('aimed crouch reverses its FBX cycle for backward input and eases lateral stride changes',()=>{
-  const f=fixture({ground:true});tick(f,25);tick(f,30,{crouching:true});
-  const opt={crouching:true,cameraCoupled:true,backwardInput:true};
-  f.state.moveVel.z=-1;f.root.position.z-=1/60;f.state.position.z=f.root.position.z;
-  f.animator.update(1/60,f.state,opt);
-  const duration=f.animator.crouchPlayer.clip.duration,oldTime=f.animator.crouchPlayer.time;
-  f.root.position.z-=1/60;f.state.position.z=f.root.position.z;f.animator.update(1/60,f.state,opt);
-  const delta=((f.animator.crouchPlayer.time-oldTime+duration/2)%duration+duration)%duration-duration/2;
-  assert(delta<-.001,'backpedal must run the source cycle backwards, including across the wrap');
-  assert(f.animator.crouchStrideDirection.moveVel.z>.99,'backward playback retains the forward stride axis');
-  const before=f.animator.crouchStrideDirection.angle;
-  f.state.moveVel.x=1;f.state.moveVel.z=0;f.root.position.x+=1/60;f.state.position.x=f.root.position.x;
-  f.animator.update(1/60,f.state,{crouching:true,cameraCoupled:true});
-  const change=Math.abs(Math.atan2(Math.sin(f.animator.crouchStrideDirection.angle-before),Math.cos(f.animator.crouchStrideDirection.angle-before)));
-  assert(change<=8/60+1e-9,'crouch foot path must not turn instantaneously');
+await test('Nara matched take drives actual spine and arms; supports backward and lateral steps',()=>{
+  const f=fixture({ground:true});tick(f,60,{crouching:true});
+  const d=f.animator.nara;assert.match(d.matcher.state.clip,/crouch/);
+  for(let i=0;i<90;i++){
+    tick(f,1,{crouching:true});
+    for(const {name,n,b,offset} of d.map){
+      if(/Leg|Foot|Toes/.test(name))continue;
+      const actual=n.getWorldQuaternion(new THREE.Quaternion()).normalize();
+      const source=b.getWorldQuaternion(new THREE.Quaternion()).multiply(offset).normalize();
+      assert(actual.angleTo(source)<.0001,name);
+    }
+  }
+  tick(f,60,{crouching:true,cameraCoupled:true,backwardInput:true},-1);
+  assert(f.rig.bones.get("leftFoot").getWorldPosition(new THREE.Vector3()).z<-.6);
+  f.state.moveVel.z=0;f.state.moveVel.x=1;
   let min=Infinity,max=-Infinity;const poses=[];
   for(let i=0;i<65;i++){
     f.root.position.x+=1/60;f.state.position.x=f.root.position.x;
@@ -200,4 +200,70 @@ await test('all captured grounded gaits avoid floor penetration while preserving
     if(id!=='walk')assert(highest>.02,`${id} lost its captured flight phases`);
     assert.equal(f.root.position.y,0);
   }
+});
+import routes,{advance} from './nara-routes.js';
+function checkSupports(f,metrics){
+ const d=f.animator.nara,m=d.matcher;
+ assert.equal(f.animator.lastState.sources[0],'nara-motion');
+ assert(m.locks.some(l=>l.on));
+ for(const [i,side] of ['left','right'].entries()){
+  const l=m.locks[i],link=d.map.find(x=>x.name===side+'Foot');
+  const q=link.n.getWorldQuaternion(new THREE.Quaternion()).multiply(link.offset.clone().invert());
+  const p=link.n.getWorldPosition(new THREE.Vector3());
+  assert(p.toArray().every(Number.isFinite));
+  if(l.pitch===undefined||!l.on||d.phase<.99)continue;
+  const ball=p.add(new THREE.Vector3(0,-.0703,.1331).multiplyScalar(d.scale).applyQuaternion(q));
+  const error=Math.hypot(ball.x-l.at.x*d.scale,ball.z-l.at.z*d.scale);
+  metrics.max=Math.max(metrics.max,error);metrics.n++;
+ }
+}
+for(const fps of [30,60,120])test(`Nara supports at ${fps} fps`,()=>{
+ const f=fixture({ground:true}),dt=1/fps,metrics={max:0,n:0};tick(f,60,{crouching:true});
+ for(const [x,z] of [[0,1.1],[0,-1.1],[1,0],[-1,0],[.8,.8],[0,0]]){
+  for(let i=0;i<fps*1.5;i++){
+   f.root.position.x+=x*dt;f.root.position.z+=z*dt;Object.assign(f.state.moveVel,{x,z});
+   f.animator.update(dt,f.state,{crouching:true});checkSupports(f,metrics);
+  }
+ }
+ console.log(fps,metrics);assert(metrics.n>fps*6);assert(metrics.max<.002);
+});
+for(const sign of [-1,1])test(`Nara rapid rotation ${sign} and recovery`,()=>{
+ const f=fixture({ground:true}),opt={crouching:true};tick(f,60,opt);let steps=0;
+ for(let i=0;i<340;i++){
+  f.root.rotation.y=sign*Math.min(140,i)*.09;tick(f,1,opt);
+  const d=f.animator.nara;assert(d.matcher.locks.some(l=>l.on));
+  if(d.matcher.locks.some(l=>!l.on))steps++;
+  for(const {n} of d.map)assert(n.quaternion.toArray().every(Number.isFinite));
+ }
+ assert(steps>0);assert(f.animator.nara.matcher.locks.every(l=>l.on));
+});
+for(const route of routes)test(`Nara route: ${route.id}`,()=>{
+ const f=fixture({ground:true}),metrics={n:0,max:0};let steps=0;
+ for(let i=0;i<route.duration*60;i++){
+  advance(f,route,i/60,1/60);const a=f.animator;
+  if(!route.command(i/60)[0]||a.nara.phase<.99)continue;
+  checkSupports(f,metrics);if(a.nara.matcher.locks.some(l=>!l.on))steps++;
+ }
+ console.log(route.id,metrics);assert(metrics.n>30);assert(metrics.max<.002);
+ if(route.id!=='kneel')assert(steps>0);
+});
+test('crouch entry and exit: soles clear the floor throughout the blend',()=>{
+ const f=fixture({ground:true});tick(f,30);
+ for(let i=0;i<70;i++){
+  tick(f,1,{crouching:i<36});assert(Math.abs(measureSkinnedLowestPoint(f.root,{step:1}))<.012);
+ }
+});
+test('Packed bank restores all 18420 original Nara crouch frames byte-for-byte',async()=>{
+ const {bank:[rows,ranges]}=await import('../src/app/engine/animation/nara/bank.js');
+ const offset=ranges.find(([name])=>name.includes('crouch_'))[1]*84;
+ assert.equal(rows.length-offset,18420*84);
+ assert.equal(createHash('sha256').update(rows.subarray(offset)).digest('hex'),'c9f7704b11399dec92ea502d7032292df06e0b2f74f6a79c09a69f1ed7c24291');
+});
+test('crouch holds all joints in idle, wakes on turn and step, settles again',()=>{
+ const f=fixture({ground:true}),low={crouching:true};
+ const pose=()=>Array.from(f.rig.bones.values()).flatMap(n=>[...n.position.toArray(),...n.quaternion.toArray()]);
+ const hold=()=>{tick(f,150,low);const fixed=pose();for(let i=0;i<120;i++){tick(f,1,low);assert(pose().every((x,j)=>Math.abs(x-fixed[j])<1e-9))}return fixed};
+ const start=hold();f.root.rotation.y=1;tick(f,16,low);assert.notDeepEqual(pose(),start);
+ const turned=hold();tick(f,25,low,1);assert.notDeepEqual(pose(),turned);hold();
+ tick(f,36);assert.equal(f.animator.crouchMix,0);
 });

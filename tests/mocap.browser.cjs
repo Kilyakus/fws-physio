@@ -69,14 +69,14 @@ const source=(frame,text)=>frame.animation.sources.some(s=>typeof s==='string'?s
   log.jump={samples:jump.length,kneeRadians:variation(jump,'knee'),height:Math.max(...jump.map(f=>f.position[1])),landing:true};
   await reset();start=await mark();await page.keyboard.press('c');
   await page.waitForFunction(()=>{const p=window.__physioDebug.viewport3d.getPlugin('physio-scene');return p.animation.mode==='crouch-idle'&&p.animation.crouchMix>.98;},null,{timeout:45000});
-  let crouch=await waitSamples(start,'crouch-idle','crouch-idle',7);
+  let crouch=await waitSamples(start,'crouch-idle','nara-motion',7);
   const settled=crouch.filter(f=>f.animation.crouchMix>.98);
-  assert(settled.length&&settled.at(-1).headY<stand.headY-.15,'actual captured crouch must lower the head');
+  assert(settled.length&&settled.at(-1).headY<stand.headY-.15,'actual Nara crouch must lower the head');
   assert(angle(settled.at(-1).thigh,stand.leg)>.2,'crouch must bend actual thigh');
-  assert(variation(crouch,'hips')>.01,'crouch idle has sampled motion');
+  assert(settled.some(f=>source(f,'CMU')),'Nara matched capture');
   log.crouch={samples:crouch.length,headDrop:stand.headY-settled.at(-1).headY,thighRadians:angle(settled.at(-1).thigh,stand.leg)};
-  start=await mark();await page.keyboard.down('w');let crouchWalk=await waitSamples(start,'crouch-walk','crouch-walk');await page.keyboard.up('w');
-  assert(variation(crouchWalk,'thigh')>.08&&variation(crouchWalk,'knee')>.05,'captured crouch walking must move both leg segments');
+  start=await mark();await page.keyboard.down('w');let crouchWalk=await waitSamples(start,'crouch-walk','nara-motion');await page.keyboard.up('w');
+  assert(variation(crouchWalk,'thigh')>.08&&variation(crouchWalk,'knee')>.05,'Nara crouch walking must move both leg segments');
   assert(crouchWalk.some(f=>delta(f.position,crouchWalk[0].position)>.08),'crouch walking moves physics');
   log.crouchWalk={samples:crouchWalk.length,thighRadians:variation(crouchWalk,'thigh'),kneeRadians:variation(crouchWalk,'knee')};
   await page.keyboard.press('c');await end();
@@ -94,7 +94,7 @@ const source=(frame,text)=>frame.animation.sources.some(s=>typeof s==='string'?s
   await page.locator('[data-animation-gait]').selectOption('auto');
   assert.equal(await page.evaluate(()=>window.__physioDebug.exchange.channel('display').value.animationGait),'auto');
   assert.deepEqual(errors,[]);if(process.env.MOCAP_TRACE_FILE)writeFileSync(process.env.MOCAP_TRACE_FILE,JSON.stringify(log,null,2));
-  console.log('PASS gameplay: CMU walk/run/jump + landing, FBX crouch/stride; real physical movement and skeletal rotations');
+  console.log('PASS gameplay: CMU walk/run/jump + landing, Nara crouch/stride; real physical movement and skeletal rotations');
   console.log('PASS all four source selections through UI change the animated bones; default Camera shows feet');
   console.log(JSON.stringify(log,null,2));
  }finally{await browser?.close();await server?.close();}

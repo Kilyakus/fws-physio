@@ -1,7 +1,7 @@
 // Camera rig regressions adapted from Rephlexia Studio; exercised against the Physio public API.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CameraRig } from 'fws-physio/camera';
+import { CameraRig } from 'framework-preparatorio/camera';
 
 // Базовый ввод камеры: персонаж стоит в начале координат, камера за спиной
 // (facingYaw = yaw + π — персонаж НЕ смотрит в камеру)

@@ -10,7 +10,7 @@ import {
   buildCameraFirstPersonPose,
   resolveCameraConfig,
   updateCameraFov,
-} from 'fws-physio/camera';
+} from 'framework-preparatorio/camera';
 
 function eventTarget() {
   const listeners = new Map();
@@ -154,11 +154,11 @@ test('camera input: автономный ввод использует наст�
 });
 
 test('Physio exports the same camera from its dedicated and engine entrypoints', async () => {
-  const camera = await import('fws-physio/camera');
+  const camera = await import('framework-preparatorio/camera');
   const engine = await import('fws-physio/engine');
   assert.equal(camera.default, camera.Camera);
-  assert.equal(camera.Camera, engine.Camera);
-  assert.equal(camera.CameraRig, engine.CameraRig);
+  assert.ok(!('Camera' in engine));
+  assert.ok(!('CameraRig' in engine));
   assert.equal(typeof camera.applyCameraBodyHeight, 'function');
 });
 

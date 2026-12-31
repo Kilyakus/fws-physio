@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as K from 'fws-physio/kinetica';
-import * as S from 'fws-physio/spring-ik';
+import * as K from 'framework-preparatorio/kinetica';
+import * as S from 'framework-preparatorio/kinetica/compat.js';
 test('Spring IK shares the same constructors and data',()=>{
  for(const key of Object.keys(S))assert.strictEqual(K[key],S[key]);
  assert.equal(K.KineticaRig,S.SpringRig);assert.equal(K.createRig,S.createSpringIkRig);

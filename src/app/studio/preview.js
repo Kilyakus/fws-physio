@@ -1,5 +1,5 @@
 import {createCrosshair} from 'framework-preparatorio/crosshair';
-import { Camera, applyCameraBodyHeight, resolveCameraConfig } from 'fws-physio/camera';
+import { Camera, applyCameraBodyHeight, resolveCameraConfig } from 'framework-preparatorio/camera';
 import {clamp, wrapAngle} from '../engine/math/scalar.js';
 
 /** Physio contributes the application mode; free view/orbit remain framework built-ins. */

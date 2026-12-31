@@ -1,8 +1,9 @@
+import * as engine from "../api/engine.js";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPhysioSession,createCharacterController,PhysioWorld} from '../api/engine.js';
 import {createScopeExchange,createDisplayState} from '../api/studio.js';
-import {bindCharacterInput,createMotionControllerClass} from '../api/engine.js';
+import {bindCharacterInput} from '../api/engine.js';
 import {resolvePhysioEyePoint} from '../src/app/studio/preview.js';
 
 const advance=(session,seconds)=>{for(let i=0;i<Math.round(seconds*60);i++)session.step(1/60);};
@@ -68,7 +69,7 @@ test('small character controller supports movement, jump, posture, bounds and te
   c.clearKeys();assert.equal(c.jump(),true);c.update(1/60);assert(root.position.y>0);assert.equal(c.toggleCrouch(),false);
   c.teleport([.2,0,.3]);assert.deepEqual(c.snapshot().position,[.2,0,.3]);assert.equal(c.snapshot().speed,0);
   c.dispose();assert.throws(()=>c.pressKey('KeyW'),/disposed/);
-  assert.throws(()=>createMotionControllerClass({}),/complete host animation/);
+  assert.equal("createMotionControllerClass" in engine,false);
 });
 
 const angleDifference=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));

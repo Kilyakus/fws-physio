@@ -11,7 +11,6 @@
  * Компоненты:
  *   physio.engine   публичный API движка (`fws-physio/engine`)
  *   physio.studio   публичный API интерфейса (`fws-physio/studio`)
- *   physio.camera  общая игровая камера (`fws-physio/camera`)
  *   physio.session  `createPhysioSession` с параметрами приложения; освобождается
  *                   вместе с приложением (тела, ограничения, контроллер)
  *
@@ -20,7 +19,7 @@
  */
 export default Object.freeze({
   id: 'physio',
-  version: '0.7.13',
+  version: '0.8.0',
   title: 'Physio — физический движок, управление персонажами и студия',
   framework: '>=1.5.0',
   requires: Object.freeze({}),
@@ -28,8 +27,6 @@ export default Object.freeze({
   components: Object.freeze({
     'physio.engine': () => import('../../api/engine.js'),
     'physio.studio': () => import('../../api/studio.js'),
-    'physio.camera': () => import('../app/engine/camera/index.js'),
-    'physio.kinetica': () => import('../app/engine/kinetica/index.js'),
     'physio.session': {
       inject: {},
       async factory(_deps, container) {

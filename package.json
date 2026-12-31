@@ -1,6 +1,6 @@
 {
   "name": "fws-physio",
-  "version": "0.7.13",
+  "version": "0.8.0",
   "description": "Physio: независимый физический движок, управление персонажами и студия",
   "type": "module",
   "license": "UNLICENSED",
@@ -13,10 +13,9 @@
     ".": "./src/app/engine/physics/index.js",
     "./ragdoll": "./src/app/engine/physics/rigid-chain.js",
     "./engine": "./api/engine.js",
-    "./camera": "./src/app/engine/camera/index.js",
     "./animation": "./src/app/engine/animation/index.js",
     "./control": "./api/engine.js",
-    "./contracts/locomotion": "./api/engine.js",
+    "./contracts/locomotion": "./src/app/engine/contracts/locomotion.js",
     "./scopes": "./api/studio.js",
     "./locomotion/*": "./src/app/engine/movement/mechanics/*",
     "./package.json": "./package.json",
@@ -25,10 +24,7 @@
     "./api/studio.js": "./api/studio.js",
     "./api/engine": "./api/engine.js",
     "./api/studio": "./api/studio.js",
-    "./studio/objects.css": "./src/app/studio/objects/object.css",
-    "./kinetica": "./src/app/engine/kinetica/index.js",
-    "./spring-ik": "./src/app/engine/kinetica/compat.js",
-    "./spring-ik/*": "./src/app/engine/kinetica/rig/*"
+    "./studio/objects.css": "./src/app/studio/objects/object.css"
   },
   "files": [
     "src/",
